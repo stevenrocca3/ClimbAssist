@@ -25,3 +25,9 @@ Thumbs.db
 *.pt
 *.pth
 uploads/
+
+# Roboflow local runtime
+.venv-roboflow/
+.model-cache/
+.roboflow-cache/
+eval-results/

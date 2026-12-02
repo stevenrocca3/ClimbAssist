@@ -1,0 +1,4 @@
+inference==1.9.1
+Pillow>=13,<14
+psutil>=5.9,<8
+python-dotenv>=1.2.2,<2
