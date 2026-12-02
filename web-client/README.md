@@ -2,7 +2,11 @@
 
 The web client is the React and TypeScript frontend climbers use in a phone browser. It sends a wall photo to the application server, outlines the holds the server finds, and lets the climber select holds for a route.
 
-Status: upload, preview, hold outlines, hold selection, and start/finish marking are implemented. The server provides `POST /api/holds/detect`. If detection is unavailable, the page shows the checked-in sample wall and says so. An empty `holds` array asks the climber to retake the photo.
+Status: upload, preview, hold outlines, hold selection, start/finish markers,
+suggested hand sequences, step navigation, and alternatives are implemented.
+If detection is unavailable, the page shows the checked-in sample wall and says
+so. An empty `holds` array asks the climber to retake the photo. Route generation
+and alternatives require the application server, including when using sample holds.
 
 Developed with Node.js v22.23.4 and npm 10.9.9.
 
@@ -30,8 +34,28 @@ Holds are keyboard-accessible toggle buttons. Tab to a hold and press Enter or S
 
 After selecting holds, press **Mark start** and tap one or two selected holds, then press **Mark finish** and tap one selected hold. Tap a marked hold again to unmark it, and press **Edit route** to return to adding or removing holds. Marked holds show START or FINISH labels, and the status line counts them. A hold cannot be both (marking a start hold as the finish moves it to finish), removing a hold from the selection drops its marker, and clearing the selection or changing the photo clears all markers.
 
-This covers the selection and start/finish parts of issue #5 (`Refs #5`). Route generation (#6) remains planned.
+## Generate and follow a route
+
+1. Select the holds, choose **Mark start**, and tap one or two selected holds.
+2. Choose **Mark finish** and tap a different selected hold.
+3. Press **Generate route**. The button stays disabled until both marker types exist.
+4. Start holds are numbered 0; other numbers show when a hold is used in the
+   sequence. Repeated numbers on a hold represent repeated visits. The current
+   target has a blue highlight.
+5. Use **Next step**, **Previous step**, or **All steps** to choose a move. Each
+   move names the hand and target and includes a generic positioning tip.
+6. Press **Try another move** to request a different move at the current step.
+   Earlier steps stay the same; later steps may change to reach the finish.
+   If no alternative exists, the original route stays visible.
+
+Changing the selected holds, markers, photo, or detection clears the previous
+sequence and cancels pending planning. The client shows explicit no-solution,
+validation, timeout, and connection states. These are suggested placements in a
+2D distance model, not live tracking or a biomechanically validated plan. See the
+[solver assumptions](../route-solution-engine/README.md#search-and-reach-assumptions).
 
 ## Checks
 
-`npm test` checks normalized hold bounds, color-group selection, individual corrections, start/finish marking, and cancellation of outdated operations. Run `npm run build` for the TypeScript/Vite build and `npm run lint` for lint checks.
+`npm test` checks normalized hold bounds, selection/markers, request cancellation,
+and route-response completeness and numbering. Run `npm run build` for the
+TypeScript/Vite build and `npm run lint` for lint checks.

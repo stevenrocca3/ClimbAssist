@@ -14,6 +14,8 @@ import {
 
 type MarkMode = 'select' | 'start' | 'finish'
 import { createLatestOperation } from './latestOperation'
+import { RoutePlanner } from './RoutePlanner'
+import { routeNumbers, type RouteView } from './routes'
 
 const DEFAULT_API_URL = 'http://localhost:8000'
 const SAMPLE_IMAGE = '/fixtures/sample-wall.png'
@@ -68,6 +70,7 @@ function App() {
   const [selectedHoldIds, setSelectedHoldIds] = useState<string[] | null>(null)
   const [markers, setMarkers] = useState<RouteMarkers>(EMPTY_MARKERS)
   const [markMode, setMarkMode] = useState<MarkMode>('select')
+  const [routeView, setRouteView] = useState<RouteView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -91,6 +94,7 @@ function App() {
   }, [previewUrl])
 
   function resetResult() {
+    setRouteView(null)
     setHolds(null)
     setSelectedHoldIds(null)
     setMarkers(EMPTY_MARKERS)
@@ -125,6 +129,7 @@ function App() {
   async function showSample(message: string, signal: AbortSignal) {
     const sample = await loadSampleHolds(signal)
     signal.throwIfAborted()
+    setRouteView(null)
     setSelectedHoldIds(null)
     setMarkers(EMPTY_MARKERS)
     setMarkMode('select')
@@ -139,6 +144,7 @@ function App() {
       return
     }
     const signal = operations.start()
+    setRouteView(null)
     setSelectedHoldIds(null)
     setMarkers(EMPTY_MARKERS)
     setMarkMode('select')
@@ -211,6 +217,7 @@ function App() {
 
   async function onUseSample() {
     const signal = operations.start()
+    setRouteView(null)
     setSelectedHoldIds(null)
     setBusy(true)
     setError(null)
@@ -228,6 +235,7 @@ function App() {
   }
 
   function changeSelection(next: string[] | null) {
+    setRouteView(null)
     setSelectedHoldIds(next)
     setMarkers((current) => reconcileMarkers(current, next))
     if (next === null) {
@@ -236,6 +244,7 @@ function App() {
   }
 
   function onHoldClick(holds: Hold[], holdId: string) {
+    setRouteView(null)
     if (markMode === 'start') {
       setMarkers((current) => toggleStartHold(current, selectedHoldIds, holdId))
     } else if (markMode === 'finish') {
@@ -257,6 +266,10 @@ function App() {
       input.value = ''
     }
   }
+
+  const numbers = routeView ? routeNumbers(routeView.solution) : null
+  const currentHold = routeView?.solution.moves[routeView.stepIndex]?.to_hold_id
+  const selectedHolds = holds?.filter((hold) => selectedHoldIds?.includes(hold.id)) ?? []
 
   return (
     <main>
@@ -309,8 +322,8 @@ function App() {
                 <button
                   type="button"
                   key={hold.id}
-                  className={`hold${markers.startIds.includes(hold.id) ? ' hold-start' : ''}${markers.finishId === hold.id ? ' hold-finish' : ''}`}
-                  aria-label={`Hold ${hold.id}, ${hold.color}${markers.startIds.includes(hold.id) ? ', start' : ''}${markers.finishId === hold.id ? ', finish' : ''}`}
+                  className={`hold${markers.startIds.includes(hold.id) ? ' hold-start' : ''}${markers.finishId === hold.id ? ' hold-finish' : ''}${currentHold === hold.id ? ' hold-current' : ''}`}
+                  aria-label={`Hold ${hold.id}, ${hold.color}${markers.startIds.includes(hold.id) ? ', start' : ''}${markers.finishId === hold.id ? ', finish' : ''}${numbers?.[hold.id] ? `, steps ${numbers[hold.id].join(', ')}` : ''}${currentHold === hold.id ? ', current step' : ''}`}
                   aria-pressed={selectedHoldIds?.includes(hold.id) ?? false}
                   aria-describedby="hold-selection-help"
                   disabled={busy}
@@ -324,11 +337,15 @@ function App() {
                   }}
                   title={`${hold.id} ${hold.color}`}
                 >
-                  <span className="hold-id" aria-hidden="true">
-                    {markers.startIds.includes(hold.id) ? 'START ' : ''}
-                    {markers.finishId === hold.id ? 'FINISH ' : ''}
-                    {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id.replace(/^hold-/, '')}
-                  </span>
+                  {!numbers || numbers[hold.id] ? (
+                    <span className="hold-id" aria-hidden="true">
+                      {numbers
+                        ? numbers[hold.id].join(', ')
+                        : <>{markers.startIds.includes(hold.id) ? 'START ' : ''}
+                          {markers.finishId === hold.id ? 'FINISH ' : ''}
+                          {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id.replace(/^hold-/, '')}</>}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -365,6 +382,15 @@ function App() {
                         ? 'Start and finish are marked.'
                         : 'Mark one or two start holds and one finish hold to continue.'}
                 </p>
+                <RoutePlanner
+                  key={JSON.stringify({ holds: selectedHolds, markers })}
+                  holds={selectedHolds}
+                  markers={markers}
+                  apiUrl={apiBaseUrl()}
+                  disabled={busy}
+                  view={routeView}
+                  onViewChange={setRouteView}
+                />
               </>
             ) : null}
             <div className="actions">

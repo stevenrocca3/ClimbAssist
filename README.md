@@ -18,23 +18,23 @@ Help PittRec Center climbers by analyzing pictures of the climbing wall courses 
 
 | Area | Technology | Current status |
 |---|---|---|
-| Web client | React, TypeScript, Vite | Implemented photo upload, hold outlines, and hold selection |
-| Application server | Python, FastAPI, Uvicorn | Implements `GET /health`, `POST /api/holds/detect`, and a standalone PostgreSQL connection check (`check_db.py`) |
+| Web client | React, TypeScript, Vite | Photo upload, hold selection/markers, and numbered route instructions with alternatives |
+| Application server | Python, FastAPI, Uvicorn | Health, hold detection, route generation/alternatives, and a standalone PostgreSQL connection check (`check_db.py`) |
 | Image analysis | Local Roboflow Inference, OpenCV, NumPy, Pillow | AI hold/volume localization with OpenCV color estimation |
-| Route solution engine | Python service/module | Planned; the `route-solution-engine/` directory is currently a placeholder |
+| Route solution engine | Python module, breadth-first search | Plans hand sequences within a documented 2D image-space reach model |
 | Account management | PostgreSQL and authentication | Planned; the `account-management/` directory is currently a placeholder |
 
 # Architecture
 
-The Sprint 3 subsystem decomposition is shown below, updated to reflect the implemented local hold-detection worker. The application server is
-the integration point between the browser and the backend subsystems. In the
-planned system, it will coordinate image analysis, route solving, and account
-data stored in PostgreSQL.
+The Sprint 3 subsystem decomposition is shown below, updated to reflect the
+implemented local hold-detection worker and route solver. The application
+server coordinates image analysis and route solving; account data stored
+in PostgreSQL remains part of the target architecture.
 
 ```mermaid
 flowchart TB
-    client["Web Client<br/>React + TypeScript + Vite<br/><br/>Current: photo upload, hold outlines,<br/>and hold selection<br/>Planned: display solution"]
-    server["Application Server<br/>Python + FastAPI<br/><br/>API, orchestration, validation<br/>Current: GET /health and hold detection"]
+    client["Web Client<br/>React + TypeScript + Vite<br/><br/>Photo upload, hold selection,<br/>markers, steps and alternatives"]
+    server["Application Server<br/>Python + FastAPI<br/><br/>Health, hold detection,<br/>route validation and planning"]
     accounts["Account Management<br/><br/>Authentication, profiles,<br/>and preferences"]
     analysis["Image Analysis Adapter<br/>OpenCV color estimation<br/>Normalized bounding boxes"]
     worker["Local Roboflow Worker<br/>Python 3.12 · port 8765<br/>Pretrained hold/volume model"]
@@ -57,8 +57,8 @@ flowchart TB
     classDef implemented fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#0f172a
     classDef planned fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a
     classDef data fill:#e2e8f0,stroke:#64748b,stroke-width:2px,color:#0f172a
-    class client,server,analysis,worker,config implemented
-    class accounts,solver planned
+    class client,server,analysis,worker,config,solver implemented
+    class accounts planned
     class database data
 ```
 
@@ -196,15 +196,49 @@ Once at least one hold is selected, three tap modes appear below the photo.
 
 START and FINISH labels appear on the marked holds, and the status line shows how many are marked. A hold cannot be both a start and the finish (marking a start hold as the finish moves it from start to finish), and only selected holds can be marked. Removing a marked hold from the selection drops its marker, and clearing the selection or changing the photo clears all markers.
 
-This covers the hold-selection and start/finish parts of issue #5 (`Refs #5`). Route generation (#6) remains planned.
+## Suggested routes and movement instructions
+
+1. With the server running, select holds and mark the start and finish as above.
+   On **Use sample wall**, choose yellow holds, mark `h1` as start and `h6` as finish.
+2. Press **Generate route**. It remains disabled until a start and finish exist.
+3. Read the suggested hand placement and positioning tip. The current target is
+   highlighted blue. Start holds are numbered 0, and later numbers show the order
+   holds are used; a hold can have several numbers when it is used more than once.
+4. Use **Next step**, **Previous step**, or **All steps** to inspect a movement.
+5. Press **Try another move** at any step. Earlier movements are preserved; the
+   solver searches for a different movement and a complete continuation to the
+   finish. If none exists, the original route stays visible.
+
+No-solution, invalid-input, timeout, and connection states are shown explicitly.
+Changing the photo, selection, or markers clears the old sequence and cancels
+pending planning. The sample image works without the server for selection;
+generating routes still requires the API.
+
+These instructions use a simple 2D model of planned hand placements from a still
+photo. They do not track a person. Physical wall scale, feet, body measurements,
+grip, balance, and real-world movement feasibility are not modeled. See the
+[solver assumptions and API examples](route-solution-engine/README.md) and
+[local validation results](docs/route-planning-validation.md). Refs #6, #7, #8, #9.
+
+To check generation directly, run this from the repository root:
+
+```bash
+curl -H "Content-Type: application/json" \
+  --data-binary @route-solution-engine/fixtures/reachable.json \
+  http://localhost:8000/api/routes/solve
+```
+
+Use `curl.exe` in PowerShell. Change the fixture to `unreachable.json` to receive
+`no_solution` with an empty movement list, or `two-start.json` for a two-start case.
 
 The December 3 presentation script is in [docs/presentation-demo.md](docs/presentation-demo.md). It uses `image-analysis/fixtures/presentation-wall.png` for upload, detection, and color-group selection, and **Use sample wall** as the backup when the server is unavailable.
 
 ## Automated checks
 
 Pull requests targeting `main` run the [CI workflow](.github/workflows/ci.yml).
-It compiles the FastAPI server, tests health and hold detection, runs client tests
-for hold validation, selection, start/finish marking, and request cancellation, and builds the React client.
+It compiles the FastAPI server, tests health, hold detection and route planning,
+runs client tests for hold validation, selection, start/finish marking, request cancellation and route
+responses, and builds the React client.
 A next check could exercise the complete upload and selection flow in a browser.
 
 From `application-server/`, with the server dependencies already installed and
@@ -227,6 +261,8 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | Hold detection and outlines | Local Roboflow inference detects holds and volumes; OpenCV estimates colors, and the client draws labeled boxes. An empty result asks the climber to retake the photo. | Run `bash start.sh`, choose a photo, and press **Detect holds**. |
 | Hold selection | Selects a color group, supports individual corrections and keyboard input, and displays the selected-hold count. | Click a hold to choose its color group, then click holds to add or remove them. See [Hold selection](#hold-selection). |
 | Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then use **Mark start** and **Mark finish**. See [Start and finish holds](#start-and-finish-holds). |
+| Suggested hand sequence | Searches for a complete sequence in the image-space reach model or reports no solution. | Mark start/finish and press **Generate route** with the server running. |
+| Movement steps and alternatives | Numbers the photo, highlights the current target, names the hand/hold, and provides a generic positioning tip. | Use **Next step**, **Previous step**, **All steps**, or **Try another move**. |
 | Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Some detection failures also display this labeled sample wall. |
 | Outdated-request cancellation | Prevents an old detection or sample response from overwriting the current photo, result, messages, or loading state. | Replace the photo while detection is pending. **Start over** clears the photo and results and cancels pending work. |
 | Server health check | Reports whether the API responds with `{"status":"ok"}`. | With the server running, use `curl http://localhost:8000/health`. |
@@ -249,7 +285,7 @@ See the [Roboflow evaluation](docs/roboflow-evaluation.md) and [visual compariso
 
 **Doesn't work yet**
 
-- Route Solution Engine
+- Physically calibrated reach, feet, and biomechanically validated movement guidance
 - Account Management
 - Deployment beyond local machines
 
@@ -258,14 +294,14 @@ We plan to build ClimbAssist as a web app with a React and TypeScript frontend, 
 
 # Repository Layout
 
-- [`application-server/`](application-server/) - FastAPI health and hold-detection endpoints, plus the database connection check
-- [`web-client/`](web-client/) - React/TypeScript photo upload, hold outlines, and selection with Vite
+- [`application-server/`](application-server/) - FastAPI health, detection, and route endpoints, plus the database connection check
+- [`web-client/`](web-client/) - React/TypeScript photo upload, hold selection/markers, and step-by-step routes with Vite
 - [`image-analysis/`](image-analysis/) - Roboflow adapter and OpenCV color estimation subsystem
 - [`scripts/start_roboflow_worker.sh`](scripts/start_roboflow_worker.sh) - isolated local model worker setup
 - [`scripts/run_roboflow_evaluation.sh`](scripts/run_roboflow_evaluation.sh) - hold detection benchmark
 - [`start.sh`](start.sh) - unified local startup launcher
 - [`docs/roboflow-local-detection.md`](docs/roboflow-local-detection.md) - detector configuration and setup
-- [`route-solution-engine/`](route-solution-engine/) - planned route-solving subsystem
+- [`route-solution-engine/`](route-solution-engine/) - deterministic hand-placement solver, fixtures, and HTTP timing script
 - [`account-management/`](account-management/) - planned accounts and profiles subsystem
 - [`user-stories.md`](user-stories.md) - product requirements and acceptance criteria
 
