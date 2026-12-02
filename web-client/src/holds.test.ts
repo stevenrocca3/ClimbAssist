@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { parseHolds, toggleHoldSelection } from './holds.ts'
+import {
+  EMPTY_MARKERS,
+  hasStartAndFinish,
+  parseHolds,
+  reconcileMarkers,
+  toggleFinishHold,
+  toggleHoldSelection,
+  toggleStartHold,
+} from './holds.ts'
 
 const inside = {
   id: 'h1',
@@ -87,4 +95,52 @@ test('unknown IDs and empty detection results leave the selection unchanged', ()
   assert.equal(toggleHoldSelection(routeHolds, selected, 'missing'), selected)
   assert.equal(toggleHoldSelection(routeHolds, null, 'missing'), null)
   assert.equal(toggleHoldSelection([], null, 'missing'), null)
+})
+
+const route = ['a', 'b', 'c', 'd']
+
+test('marks up to two start holds and ignores a third', () => {
+  let markers = toggleStartHold(EMPTY_MARKERS, route, 'a')
+  markers = toggleStartHold(markers, route, 'b')
+  markers = toggleStartHold(markers, route, 'c')
+  assert.deepEqual(markers.startIds, ['a', 'b'])
+})
+
+test('tapping a start hold again unmarks it', () => {
+  const markers = toggleStartHold({ startIds: ['a', 'b'], finishId: null }, route, 'a')
+  assert.deepEqual(markers.startIds, ['b'])
+})
+
+test('only holds in the selected route can be marked', () => {
+  assert.equal(toggleStartHold(EMPTY_MARKERS, route, 'z'), EMPTY_MARKERS)
+  assert.equal(toggleFinishHold(EMPTY_MARKERS, null, 'a'), EMPTY_MARKERS)
+})
+
+test('there is one finish hold that moves or clears', () => {
+  let markers = toggleFinishHold(EMPTY_MARKERS, route, 'c')
+  markers = toggleFinishHold(markers, route, 'd')
+  assert.equal(markers.finishId, 'd')
+  markers = toggleFinishHold(markers, route, 'd')
+  assert.equal(markers.finishId, null)
+})
+
+test('a hold cannot be both start and finish', () => {
+  const asFinish = toggleFinishHold({ startIds: ['a'], finishId: null }, route, 'a')
+  assert.deepEqual(asFinish, { startIds: [], finishId: 'a' })
+  const asStart = toggleStartHold({ startIds: [], finishId: 'a' }, route, 'a')
+  assert.deepEqual(asStart, { startIds: ['a'], finishId: null })
+})
+
+test('markers are dropped when their hold leaves the selection', () => {
+  const markers = { startIds: ['a', 'b'], finishId: 'c' }
+  assert.deepEqual(reconcileMarkers(markers, ['a', 'c']), { startIds: ['a'], finishId: 'c' })
+  assert.deepEqual(reconcileMarkers(markers, null), EMPTY_MARKERS)
+  assert.equal(reconcileMarkers(markers, route), markers)
+})
+
+test('a route needs a start hold and a finish hold', () => {
+  assert.equal(hasStartAndFinish(EMPTY_MARKERS), false)
+  assert.equal(hasStartAndFinish({ startIds: ['a'], finishId: null }), false)
+  assert.equal(hasStartAndFinish({ startIds: [], finishId: 'c' }), false)
+  assert.equal(hasStartAndFinish({ startIds: ['a'], finishId: 'c' }), true)
 })
