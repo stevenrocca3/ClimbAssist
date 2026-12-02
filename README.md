@@ -152,7 +152,17 @@ Press Ctrl+C in each terminal to stop the client and server when finished testin
 3. Click individual holds to add or remove them. The selected-hold count updates below the photo. Keyboard users can Tab to a hold and press Enter or Space.
 4. Press **Clear selection** to choose a different color group. Replacing the photo, detecting again, loading the sample wall, or starting over resets the selection.
 
-This implements the hold-selection part of issue #5 (`Refs #5`). Start/finish markers and route generation remain planned.
+## Start and finish holds
+
+Once at least one hold is selected, three tap modes appear below the photo.
+
+1. Press **Mark start** and tap one or two selected holds. Tap a start hold again to unmark it. A third start hold is ignored.
+2. Press **Mark finish** and tap one selected hold. Tapping another selected hold moves the finish, and tapping the finish hold again clears it.
+3. Press **Edit route** to go back to adding or removing holds.
+
+START and FINISH labels appear on the marked holds, and the status line shows how many are marked. A hold cannot be both a start and the finish (marking a start hold as the finish moves it from start to finish), and only selected holds can be marked. Removing a marked hold from the selection drops its marker, and clearing the selection or changing the photo clears all markers.
+
+This covers the hold-selection and start/finish parts of issue #5 (`Refs #5`). Route generation (#6) remains planned.
 
 The December 3 presentation script is in [docs/presentation-demo.md](docs/presentation-demo.md). It uses `image-analysis/fixtures/presentation-wall.png` for upload, detection, and color-group selection, and **Use sample wall** as the backup when the server is unavailable.
 
@@ -160,7 +170,7 @@ The December 3 presentation script is in [docs/presentation-demo.md](docs/presen
 
 Pull requests targeting `main` run the [CI workflow](.github/workflows/ci.yml).
 It compiles the FastAPI server, tests health and hold detection, runs client tests
-for hold validation, selection, and request cancellation, and builds the React client.
+for hold validation, selection, start/finish marking, and request cancellation, and builds the React client.
 A next check could exercise the complete upload and selection flow in a browser.
 
 From `application-server/`, with the server dependencies already installed and
@@ -182,6 +192,7 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | Photo upload and preview | Accepts JPEG/PNG photos up to 10 MiB, checks the file type and size, and displays a preview. | Choose a file using **Wall photo**. Choose another file to replace it before detection. |
 | Hold detection and outlines | Returns candidate holds and draws labeled boxes on the uploaded photo. An empty result asks the climber to retake the photo. | Start the server and client, choose a photo, and press **Detect holds**. |
 | Hold selection | Selects a color group, supports individual corrections and keyboard input, and displays the selected-hold count. | Click a hold to choose its color group, then click holds to add or remove them. See [Hold selection](#hold-selection). |
+| Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then use **Mark start** and **Mark finish**. See [Start and finish holds](#start-and-finish-holds). |
 | Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Some detection failures also display this labeled sample wall. |
 | Outdated-request cancellation | Prevents an old detection or sample response from overwriting the current photo, result, messages, or loading state. | Replace the photo while detection is pending. **Start over** clears the photo and results and cancels pending work. |
 | Server health check | Reports whether the API responds with `{"status":"ok"}`. | With the server running, use `curl http://localhost:8000/health`. |
@@ -192,7 +203,6 @@ The current detector can miss holds or group large image regions together. Its a
 
 **Doesn't work yet**
 
-- Start and finish markers
 - Route Solution Engine
 - Account Management
 - Deployment beyond local machines
