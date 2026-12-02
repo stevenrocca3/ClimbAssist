@@ -287,7 +287,7 @@ function App() {
                   title={`${hold.id} ${hold.color}`}
                 >
                   <span className="hold-id" aria-hidden="true">
-                    {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id}
+                    {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id.replace(/^hold-/, '')}
                   </span>
                 </button>
               ))}

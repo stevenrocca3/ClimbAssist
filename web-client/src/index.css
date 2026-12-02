@@ -135,16 +135,27 @@ button:disabled {
   z-index: 1;
 }
 
+.hold::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
 .hold-id {
   position: absolute;
-  top: -0.2rem;
+  top: 0;
   left: 0;
-  padding: 0 3px;
+  max-width: none;
+  padding: 1px 4px;
+  border: 1px solid #1c1917;
+  border-radius: 4px;
   background: #fff;
   color: #1c1917;
-  font-size: 0.7rem;
+  font-size: clamp(0.75rem, 0.7rem + 0.2vw, 0.875rem);
   font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .summary {
