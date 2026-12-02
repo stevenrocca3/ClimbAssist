@@ -53,15 +53,13 @@ echo "Using annotated evaluation images in: $DATASET"
 # Inference still happens locally; the API key authenticates model metadata.
 unset OFFLINE_MODE OFFLINE_MODE_WARM_UP
 export CLIMBASSIST_ROBOFLOW_OFFLINE=0
-if [[ -z "$ROBOFLOW_API_KEY" ]]; then
-  read -r -s -p "Paste your ROTATED Roboflow key (hidden): " ROBOFLOW_API_KEY
+# The worker loads the root .env automatically. Preserve the interactive
+# option for developers who have not configured a local .env file.
+if [[ -z "${ROBOFLOW_API_KEY:-}" && ! -f "$ROOT/.env" ]]; then
+  read -r -s -p "Roboflow key (hidden): " ROBOFLOW_API_KEY
   echo
-  if [[ -z "$ROBOFLOW_API_KEY" ]]; then
-    echo "ROBOFLOW_API_KEY is required to load this model online." >&2
-    exit 2
-  fi
+  export ROBOFLOW_API_KEY
 fi
-export ROBOFLOW_API_KEY
 
 mkdir -p eval-results
 WORKER_PID=""
