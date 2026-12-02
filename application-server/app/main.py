@@ -4,6 +4,7 @@ import sys
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
+from app.routes import router as routes_router
 
 image_analysis_root = Path(__file__).resolve().parents[2] / "image-analysis"
 if str(image_analysis_root) not in sys.path:
@@ -16,6 +17,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 SUPPORTED_CONTENT_TYPES = {"image/jpeg", "image/png"}
 
 app = FastAPI(title="ClimbAssist Application Server")
+app.include_router(routes_router)
 
 app.add_middleware(
     CORSMiddleware,
