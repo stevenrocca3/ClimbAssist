@@ -19,8 +19,16 @@ To reuse the verified standalone environment and cached model, first set:
     export ROBOFLOW_WORKER_PYTHON="$HOME/Downloads/ClimbAssist_Roboflow_Local_Test/.venv/bin/python"
     export INFERENCE_HOME="$HOME/Downloads/ClimbAssist_Roboflow_Local_Test/.model-cache"
 
-During the first weight download, set a rotated ROBOFLOW_API_KEY privately.
-Never use the key previously exposed in chat. No photo is sent to Roboflow Cloud.
+Before starting the worker, create your private configuration once:
+
+    cp -n .env.example .env
+    chmod 600 .env
+    git check-ignore .env
+
+Edit the root `.env` and set `ROBOFLOW_API_KEY` to your own key. The worker
+loads this file automatically, regardless of the working directory. An
+already-exported environment variable takes precedence. Never commit the
+actual key or expose it through a VITE_ variable. No photo is sent to Roboflow Cloud.
 Model startup may take time; keep the worker running.
 
 Terminal B:
