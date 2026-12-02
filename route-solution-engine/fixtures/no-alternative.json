@@ -1,0 +1,9 @@
+{
+  "holds": [
+    { "id": "start", "color": "red", "x": 0.18, "y": 0.48, "width": 0.04, "height": 0.04 },
+    { "id": "finish", "color": "red", "x": 0.38, "y": 0.48, "width": 0.04, "height": 0.04 }
+  ],
+  "start_ids": ["start"],
+  "finish_id": "finish",
+  "max_reach": 0.25
+}

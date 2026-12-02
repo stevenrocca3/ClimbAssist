@@ -1,0 +1,11 @@
+{
+  "holds": [
+    { "id": "start", "color": "blue", "x": 0.48, "y": 0.78, "width": 0.04, "height": 0.04 },
+    { "id": "left-option", "color": "blue", "x": 0.38, "y": 0.58, "width": 0.04, "height": 0.04 },
+    { "id": "right-option", "color": "blue", "x": 0.58, "y": 0.58, "width": 0.04, "height": 0.04 },
+    { "id": "finish", "color": "blue", "x": 0.48, "y": 0.38, "width": 0.04, "height": 0.04 }
+  ],
+  "start_ids": ["start"],
+  "finish_id": "finish",
+  "max_reach": 0.25
+}

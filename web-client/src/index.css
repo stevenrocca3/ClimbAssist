@@ -182,3 +182,61 @@ button:disabled {
   margin: 0;
   font-weight: 600;
 }
+
+.file-label input {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.route-planner {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  min-width: 0;
+}
+
+.route-planner h2,
+.current-move p {
+  margin: 0;
+}
+
+.route-planner p,
+.route-planner button {
+  overflow-wrap: anywhere;
+}
+
+.current-move {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid #1d4ed8;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.hold-current {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+  background: rgb(29 78 216 / 25%) !important;
+  z-index: 2;
+}
+
+.hold-current .hold-id {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.route-steps {
+  padding-left: 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.route-steps button {
+  text-align: left;
+  padding: 8px;
+}
+
+.route-steps button[aria-current='step'] {
+  outline: 2px solid #1d4ed8;
+}
