@@ -77,6 +77,10 @@ def make_handler(model):
 
 
 def main():
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False, interpolate=False)
+    if not os.getenv("ROBOFLOW_API_KEY", "").strip():
+        raise SystemExit("Missing ROBOFLOW_API_KEY. Copy .env.example to .env at the repository root and enter your key, or export ROBOFLOW_API_KEY.")
     if os.getenv("CLIMBASSIST_ROBOFLOW_OFFLINE", "0") == "1":
         os.environ["OFFLINE_MODE"] = "true"
     from inference import get_model
