@@ -7,8 +7,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 TEST_DIR="$HOME/Downloads/ClimbAssist_Roboflow_Local_Test"
-ZIP="$HOME/Downloads/ClimbAssist_Roboflow_Default_PR_Ready.zip"
-DATASET="$HOME/Downloads/ClimbAssist_Roboflow_Default_PR_Package/payload/evaluation/hold-detection"
+NEW_ZIP="$HOME/Downloads/ClimbAssist_Annotated_Evaluation_4_Images.zip"
+NEW_DATASET="$HOME/Downloads/ClimbAssist_Annotated_Evaluation_4_Images"
+OLD_ZIP="$HOME/Downloads/ClimbAssist_Roboflow_Default_PR_Ready.zip"
+OLD_DATASET="$HOME/Downloads/ClimbAssist_Roboflow_Default_PR_Package/payload/evaluation/hold-detection"
 export ROBOFLOW_WORKER_PYTHON="$TEST_DIR/.venv/bin/python"
 export INFERENCE_HOME="$TEST_DIR/.model-cache"
 
@@ -18,20 +20,34 @@ if [[ ! -x "$ROBOFLOW_WORKER_PYTHON" ]]; then
   exit 2
 fi
 
-if [[ ! -d "$DATASET" ]]; then
-  if [[ ! -f "$ZIP" ]]; then
-    echo "Missing evaluation ZIP: $ZIP" >&2
-    echo "Download ClimbAssist_Roboflow_Default_PR_Ready.zip from this chat to Downloads." >&2
-    exit 2
-  fi
-  echo "Extracting four hand-labeled images into Downloads..."
-  unzip -oq "$ZIP" -d "$HOME/Downloads"
-fi
-
-if [[ ! -f "$DATASET/green_yellow.txt" || ! -f "$DATASET/mixed_wall.webp" ]]; then
-  echo "Evaluation images/labels not found in $DATASET" >&2
+# Prefer the four newly provided annotated images, then the previous dataset.
+if [[ -n "$CLIMBASSIST_EVAL_IMAGES_DIR" ]]; then
+  DATASET="$CLIMBASSIST_EVAL_IMAGES_DIR"
+elif [[ -d "$NEW_DATASET" ]]; then
+  DATASET="$NEW_DATASET"
+elif [[ -f "$NEW_ZIP" ]]; then
+  echo "Extracting four newly annotated images into Downloads..."
+  unzip -oq "$NEW_ZIP" -d "$HOME/Downloads"
+  DATASET="$NEW_DATASET"
+elif [[ -d "$OLD_DATASET" ]]; then
+  DATASET="$OLD_DATASET"
+elif [[ -f "$OLD_ZIP" ]]; then
+  echo "Extracting the previous four-image evaluation set into Downloads..."
+  unzip -oq "$OLD_ZIP" -d "$HOME/Downloads"
+  DATASET="$OLD_DATASET"
+else
+  echo "Missing evaluation data. Download ClimbAssist_Annotated_Evaluation_4_Images.zip from this chat into Downloads." >&2
+  echo "Alternatively, specify CLIMBASSIST_EVAL_IMAGES_DIR=/path/to/four/image-label/pairs" >&2
   exit 2
 fi
+
+for stem in mixed_wall gray_volumes blue_yellow green_yellow; do
+  if [[ ! -f "$DATASET/$stem.webp" || ! -f "$DATASET/$stem.txt" ]]; then
+    echo "Missing image/annotation pair: $DATASET/$stem.{webp,txt}" >&2
+    exit 2
+  fi
+done
+echo "Using annotated evaluation images in: $DATASET"
 
 # Earlier strict-offline test did not populate Roboflow's offline registry.
 # Inference still happens locally; the API key authenticates model metadata.
