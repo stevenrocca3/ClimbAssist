@@ -327,7 +327,7 @@ function App() {
                   <span className="hold-id" aria-hidden="true">
                     {markers.startIds.includes(hold.id) ? 'START ' : ''}
                     {markers.finishId === hold.id ? 'FINISH ' : ''}
-                    {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id}
+                    {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id.replace(/^hold-/, '')}
                   </span>
                 </button>
               ))}
