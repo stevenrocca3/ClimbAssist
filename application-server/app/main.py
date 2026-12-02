@@ -3,12 +3,14 @@ import sys
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.concurrency import run_in_threadpool
 
 image_analysis_root = Path(__file__).resolve().parents[2] / "image-analysis"
 if str(image_analysis_root) not in sys.path:
     sys.path.insert(0, str(image_analysis_root))
 
-from hold_detector import decode_image, detect_holds
+from hold_detector import decode_image
+from roboflow_hold_detector import DetectorUnavailableError, detect_holds as detect_roboflow_holds
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 SUPPORTED_CONTENT_TYPES = {"image/jpeg", "image/png"}
@@ -51,4 +53,8 @@ async def detect_holds_endpoint(file: UploadFile = File(...)):
     if pil_image.width <= 0 or pil_image.height <= 0:
         raise HTTPException(status_code=422, detail="Uploaded image has invalid dimensions")
 
-    return {"holds": detect_holds(contents)}
+    try:
+        holds = await run_in_threadpool(detect_roboflow_holds, contents)
+    except DetectorUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"holds": holds}
