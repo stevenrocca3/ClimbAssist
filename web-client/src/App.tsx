@@ -1,5 +1,18 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { parseHolds, toggleHoldSelection, type Hold } from './holds'
+import {
+  EMPTY_MARKERS,
+  MAX_START_HOLDS,
+  hasStartAndFinish,
+  parseHolds,
+  reconcileMarkers,
+  toggleFinishHold,
+  toggleHoldSelection,
+  toggleStartHold,
+  type Hold,
+  type RouteMarkers,
+} from './holds'
+
+type MarkMode = 'select' | 'start' | 'finish'
 import { createLatestOperation } from './latestOperation'
 
 const DEFAULT_API_URL = 'http://localhost:8000'
@@ -53,6 +66,8 @@ function App() {
   const [imageSrc, setImageSrc] = useState<string | null>(null)
   const [holds, setHolds] = useState<Hold[] | null>(null)
   const [selectedHoldIds, setSelectedHoldIds] = useState<string[] | null>(null)
+  const [markers, setMarkers] = useState<RouteMarkers>(EMPTY_MARKERS)
+  const [markMode, setMarkMode] = useState<MarkMode>('select')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -78,6 +93,8 @@ function App() {
   function resetResult() {
     setHolds(null)
     setSelectedHoldIds(null)
+    setMarkers(EMPTY_MARKERS)
+    setMarkMode('select')
     setImageSrc(null)
     setNotice(null)
   }
@@ -108,6 +125,9 @@ function App() {
   async function showSample(message: string, signal: AbortSignal) {
     const sample = await loadSampleHolds(signal)
     signal.throwIfAborted()
+    setSelectedHoldIds(null)
+    setMarkers(EMPTY_MARKERS)
+    setMarkMode('select')
     setHolds(sample)
     setImageSrc(SAMPLE_IMAGE)
     setNotice(message)
@@ -120,6 +140,8 @@ function App() {
     }
     const signal = operations.start()
     setSelectedHoldIds(null)
+    setMarkers(EMPTY_MARKERS)
+    setMarkMode('select')
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -205,6 +227,24 @@ function App() {
     }
   }
 
+  function changeSelection(next: string[] | null) {
+    setSelectedHoldIds(next)
+    setMarkers((current) => reconcileMarkers(current, next))
+    if (next === null) {
+      setMarkMode('select')
+    }
+  }
+
+  function onHoldClick(holds: Hold[], holdId: string) {
+    if (markMode === 'start') {
+      setMarkers((current) => toggleStartHold(current, selectedHoldIds, holdId))
+    } else if (markMode === 'finish') {
+      setMarkers((current) => toggleFinishHold(current, selectedHoldIds, holdId))
+    } else {
+      changeSelection(toggleHoldSelection(holds, selectedHoldIds, holdId))
+    }
+  }
+
   function onStartOver() {
     operations.cancel()
     setBusy(false)
@@ -269,14 +309,12 @@ function App() {
                 <button
                   type="button"
                   key={hold.id}
-                  className="hold"
-                  aria-label={`Hold ${hold.id}, ${hold.color}`}
+                  className={`hold${markers.startIds.includes(hold.id) ? ' hold-start' : ''}${markers.finishId === hold.id ? ' hold-finish' : ''}`}
+                  aria-label={`Hold ${hold.id}, ${hold.color}${markers.startIds.includes(hold.id) ? ', start' : ''}${markers.finishId === hold.id ? ', finish' : ''}`}
                   aria-pressed={selectedHoldIds?.includes(hold.id) ?? false}
                   aria-describedby="hold-selection-help"
                   disabled={busy}
-                  onClick={() => {
-                    setSelectedHoldIds((selection) => toggleHoldSelection(holds, selection, hold.id))
-                  }}
+                  onClick={() => onHoldClick(holds, hold.id)}
                   style={{
                     left: `${hold.x * 100}%`,
                     top: `${hold.y * 100}%`,
@@ -287,6 +325,8 @@ function App() {
                   title={`${hold.id} ${hold.color}`}
                 >
                   <span className="hold-id" aria-hidden="true">
+                    {markers.startIds.includes(hold.id) ? 'START ' : ''}
+                    {markers.finishId === hold.id ? 'FINISH ' : ''}
                     {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id}
                   </span>
                 </button>
@@ -297,12 +337,42 @@ function App() {
                 ? 'No holds outlined.'
                 : `${selectedHoldIds?.length ?? 0} of ${holds.length} holds selected.`}
             </p>
+            {selectedHoldIds !== null && selectedHoldIds.length > 0 ? (
+              <>
+                <div className="actions" role="group" aria-label="Tap mode">
+                  {(['select', 'start', 'finish'] as const).map((mode) => (
+                    <button
+                      type="button"
+                      key={mode}
+                      className={markMode === mode ? undefined : 'secondary'}
+                      aria-pressed={markMode === mode}
+                      onClick={() => setMarkMode(mode)}
+                      disabled={busy}
+                    >
+                      {mode === 'select' ? 'Edit route' : mode === 'start' ? 'Mark start' : 'Mark finish'}
+                    </button>
+                  ))}
+                </div>
+                <p className="summary" role="status">
+                  {`Start holds: ${markers.startIds.length} of ${MAX_START_HOLDS}. Finish hold: ${markers.finishId ? 'marked' : 'not marked'}.`}
+                </p>
+                <p className="hint">
+                  {markMode === 'start'
+                    ? 'Tap a selected hold to mark or unmark it as a start hold.'
+                    : markMode === 'finish'
+                      ? 'Tap a selected hold to mark, move or clear the finish hold.'
+                      : hasStartAndFinish(markers)
+                        ? 'Start and finish are marked.'
+                        : 'Mark one or two start holds and one finish hold to continue.'}
+                </p>
+              </>
+            ) : null}
             <div className="actions">
               {holds.length > 0 ? (
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setSelectedHoldIds(null)}
+                  onClick={() => changeSelection(null)}
                   disabled={busy || selectedHoldIds === null}
                 >
                   Clear selection

@@ -27,6 +27,72 @@ export function toggleHoldSelection(
   return [...selectedIds, holdId]
 }
 
+export type RouteMarkers = {
+  startIds: string[]
+  finishId: string | null
+}
+
+export const EMPTY_MARKERS: RouteMarkers = { startIds: [], finishId: null }
+export const MAX_START_HOLDS = 2
+
+// Markers only make sense on holds that are part of the selected route.
+export function reconcileMarkers(
+  markers: RouteMarkers,
+  selectedIds: string[] | null,
+): RouteMarkers {
+  const selected = new Set(selectedIds ?? [])
+  const startIds = markers.startIds.filter((id) => selected.has(id))
+  const finishId = markers.finishId !== null && selected.has(markers.finishId) ? markers.finishId : null
+  if (startIds.length === markers.startIds.length && finishId === markers.finishId) {
+    return markers
+  }
+  return { startIds, finishId }
+}
+
+// Tapping a start hold again unmarks it. A third start hold is ignored, and a
+// hold that was the finish becomes a start instead of being both.
+export function toggleStartHold(
+  markers: RouteMarkers,
+  selectedIds: string[] | null,
+  holdId: string,
+): RouteMarkers {
+  if (!selectedIds?.includes(holdId)) {
+    return markers
+  }
+  if (markers.startIds.includes(holdId)) {
+    return { ...markers, startIds: markers.startIds.filter((id) => id !== holdId) }
+  }
+  if (markers.startIds.length >= MAX_START_HOLDS) {
+    return markers
+  }
+  return {
+    startIds: [...markers.startIds, holdId],
+    finishId: markers.finishId === holdId ? null : markers.finishId,
+  }
+}
+
+// There is one finish hold: tapping another moves it, tapping it again clears it.
+export function toggleFinishHold(
+  markers: RouteMarkers,
+  selectedIds: string[] | null,
+  holdId: string,
+): RouteMarkers {
+  if (!selectedIds?.includes(holdId)) {
+    return markers
+  }
+  if (markers.finishId === holdId) {
+    return { ...markers, finishId: null }
+  }
+  return {
+    startIds: markers.startIds.filter((id) => id !== holdId),
+    finishId: holdId,
+  }
+}
+
+export function hasStartAndFinish(markers: RouteMarkers): boolean {
+  return markers.startIds.length > 0 && markers.finishId !== null
+}
+
 function isFraction(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 }

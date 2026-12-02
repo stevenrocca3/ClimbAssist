@@ -129,6 +129,28 @@ button:disabled {
   box-shadow: 0 0 0 2px #1c1917;
 }
 
+.hold-start {
+  border-color: #15803d !important;
+  box-shadow: 0 0 0 2px #15803d;
+}
+
+.hold-finish {
+  border-color: #b91c1c !important;
+  box-shadow: 0 0 0 2px #b91c1c;
+}
+
+.hold-start .hold-id {
+  background: #15803d;
+  border-color: #15803d;
+  color: #fff;
+}
+
+.hold-finish .hold-id {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+
 .hold:focus-visible {
   outline: 3px solid #1c1917;
   outline-offset: 3px;
