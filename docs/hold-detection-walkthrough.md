@@ -110,7 +110,11 @@ These screenshots show the local overlay with the restored saturated-color OpenC
 
 ![12 holds](<12 holds.png>)
 
-## 6. Start the demo overlay
+## 6. Start the client
+
+The unused hold-overlay page is gone. Upload, detection, and selection all happen
+on the main page. The December 3 script, photo, and backup are in
+[presentation-demo.md](presentation-demo.md).
 
 ```bash
 cd web-client
@@ -118,12 +122,12 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173/#hold-detection-demo` while the API is running.
+Open `http://localhost:5173` while the API is running.
 
-![Detected hold overlay](hold-detection-demo.png)
+![Detected holds](hold-detection-demo.png)
 
-Choose `image-analysis/fixtures/representative-holds.png`. Verify two outlined
-hold boxes and labels appear.
+Choose `image-analysis/fixtures/representative-holds.png` and press **Detect holds**.
+Verify two outlined hold boxes and labels appear.
 
 Choose `image-analysis/fixtures/representative-empty.png`.
 

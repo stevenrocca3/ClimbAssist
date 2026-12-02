@@ -154,6 +154,8 @@ Press Ctrl+C in each terminal to stop the client and server when finished testin
 
 This implements the hold-selection part of issue #5 (`Refs #5`). Start/finish markers and route generation remain planned.
 
+The December 3 presentation script is in [docs/presentation-demo.md](docs/presentation-demo.md). It uses `image-analysis/fixtures/presentation-wall.png` for upload, detection, and color-group selection, and **Use sample wall** as the backup when the server is unavailable.
+
 ## Automated checks
 
 Pull requests targeting `main` run the [CI workflow](.github/workflows/ci.yml).
