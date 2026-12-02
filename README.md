@@ -20,7 +20,7 @@ Help PittRec Center climbers by analyzing pictures of the climbing wall courses 
 |---|---|---|
 | Web client | React, TypeScript, Vite | Implemented photo upload, hold outlines, and hold selection |
 | Application server | Python, FastAPI, Uvicorn | Implements `GET /health`, `POST /api/holds/detect`, and a standalone PostgreSQL connection check (`check_db.py`) |
-| Image analysis | OpenCV, NumPy, Pillow | Basic color-based hold detection with known accuracy limitations |
+| Image analysis | Local Roboflow Inference, OpenCV, NumPy, Pillow | AI hold/volume localization with OpenCV color estimation |
 | Route solution engine | Python service/module | Planned; the `route-solution-engine/` directory is currently a placeholder |
 | Account management | PostgreSQL and authentication | Planned; the `account-management/` directory is currently a placeholder |
 
@@ -36,7 +36,7 @@ flowchart TB
     client["Web Client<br/>React + TypeScript + Vite<br/><br/>Current: photo upload, hold outlines,<br/>and hold selection<br/>Planned: display solution"]
     server["Application Server<br/>Python + FastAPI<br/><br/>API, orchestration, validation<br/>Current: GET /health and hold detection"]
     accounts["Account Management<br/><br/>Authentication, profiles,<br/>and preferences"]
-    analysis["Image Analysis<br/>OpenCV + Pillow<br/><br/>Current: color-based hold detection"]
+    analysis["Image Analysis<br/>Local Roboflow + OpenCV<br/><br/>Hold/volume localization and color estimation"]
     solver["Route Solution Engine<br/><br/>Hold graph, reachability,<br/>and movement sequence"]
     database[("PostgreSQL<br/><br/>Accounts, profiles,<br/>and feedback")]
 
@@ -65,7 +65,7 @@ The diagram describes the target architecture.
 
 # Prerequisites
 
-- Python 3.11 or newer (required by the pinned SQLAlchemy version in [`requirements.txt`](application-server/requirements.txt))
+- Python 3.12 (used by the local Roboflow worker and unified startup)
 - `pip`
 - Node.js and npm (developed with Node.js v22.23.4 and npm 10.9.9). The locked frontend tooling supports Node `^20.19.0 || >=22.12.0`.
 - `curl` (for the health and upload checks)
@@ -74,6 +74,35 @@ The diagram describes the target architecture.
 Installing the server requirements also installs Pillow, NumPy, OpenCV, and the upload parser used by hold detection.
 
 # How to Run
+
+## Quick start (macOS/Linux)
+
+From the repository root, configure your private Roboflow API key once:
+
+```bash
+cp -n .env.example .env
+chmod 600 .env
+```
+
+Edit the root `.env` file and set `ROBOFLOW_API_KEY` to your own key. Never commit the key; `.env` is ignored by Git. Then run:
+
+```bash
+bash start.sh
+```
+
+The script checks ports 8765, 8000 and 5173, creates missing Python environments, installs backend and frontend dependencies, starts the local Roboflow worker, waits for its health endpoint, starts FastAPI and Vite, and opens the browser at <http://127.0.0.1:5173/>. First launch may require internet access to install packages and fetch model weights. Inference runs locally. Press Ctrl+C in the startup terminal to stop all three services. If a port is occupied, stop the old service yourself and retry; the script never kills unrelated services.
+
+The script uses Bash and Python 3.12 on macOS/Linux; Windows users should use WSL or start services manually with platform-appropriate commands. PostgreSQL is not needed for hold detection.
+
+## Manual startup
+
+For debugging, start each service in a separate terminal. First configure the root `.env` as described above, then run the Roboflow worker from the repository root:
+
+```bash
+bash scripts/start_roboflow_worker.sh
+```
+
+Wait until the worker reports that port 8765 is ready. See [local Roboflow setup](docs/roboflow-local-detection.md) for details.
 
 ## Application server
 
@@ -112,7 +141,7 @@ Open <http://localhost:5173> and look for the ClimbAssist heading.
 
 The API accepts browser requests from `http://localhost:5173` and `http://127.0.0.1:5173`. The command above keeps the client on port 5173 and reports an error if that port is occupied.
 
-To check both components together, start the application server, then the web client, and open the same page. Upload a JPEG or PNG and press **Detect holds** to see outlined holds returned by the server.
+To check both components together, start the Roboflow worker, then the application server and web client, and open the same page. Upload a JPEG or PNG and press **Detect holds** to see outlined holds returned by the server.
 
 For details on `VITE_API_URL` and other setup options, see the [Web Client README](web-client/README.md).
 
@@ -143,7 +172,7 @@ curl -F "file=@image-analysis/fixtures/representative-holds.png" http://localhos
 
 The response contains a `holds` array with each candidate's ID, color, and normalized bounding box. An image with no detected holds returns `{"holds":[]}`. In Windows PowerShell, use `curl.exe` for this upload command.
 
-Press Ctrl+C in each terminal to stop the client and server when finished testing.
+For manual startup, press Ctrl+C in each service terminal when finished testing.
 
 ## Hold selection
 
@@ -199,7 +228,7 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | PostgreSQL connection check | Runs a standalone database connectivity check and prints the result. | Follow the [database setup](application-server/README.md#database), set `DATABASE_URL`, and run `python check_db.py` from `application-server/`. |
 | Automated checks | Runs server and client tests and builds the client in CI. | Follow [Automated checks](#automated-checks) locally, or inspect the checks on a PR targeting `main`. |
 
-The current detector can miss holds or group large image regions together. Its accuracy limitations and outstanding detection target are documented in the [evaluation](docs/hold-detection-evaluation.md).
+The current Roboflow detector achieved 96.1% hold precision and 84.1% hold recall on four manually labeled images, excluding transparent holds. The original 20-image acceptance criterion remains unverified; color classification can also misidentify wall background. See the [Roboflow evaluation](docs/roboflow-evaluation.md).
 
 **Doesn't work yet**
 
@@ -214,7 +243,7 @@ We plan to build ClimbAssist as a web app with a React and TypeScript frontend, 
 
 - [`application-server/`](application-server/) - FastAPI health and hold-detection endpoints, plus the database connection check
 - [`web-client/`](web-client/) - React/TypeScript photo upload, hold outlines, and selection with Vite
-- [`image-analysis/`](image-analysis/) - basic OpenCV hold-detection subsystem
+- [`image-analysis/`](image-analysis/) - Roboflow adapter and OpenCV color estimation subsystem
 - [`route-solution-engine/`](route-solution-engine/) - planned route-solving subsystem
 - [`account-management/`](account-management/) - planned accounts and profiles subsystem
 - [`user-stories.md`](user-stories.md) - product requirements and acceptance criteria
