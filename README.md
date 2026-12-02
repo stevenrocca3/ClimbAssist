@@ -26,7 +26,7 @@ Help PittRec Center climbers by analyzing pictures of the climbing wall courses 
 
 # Architecture
 
-The Sprint 3 subsystem decomposition is shown below. The application server is
+The Sprint 3 subsystem decomposition is shown below, updated to reflect the implemented local hold-detection worker. The application server is
 the integration point between the browser and the backend subsystems. In the
 planned system, it will coordinate image analysis, route solving, and account
 data stored in PostgreSQL.
@@ -36,13 +36,18 @@ flowchart TB
     client["Web Client<br/>React + TypeScript + Vite<br/><br/>Current: photo upload, hold outlines,<br/>and hold selection<br/>Planned: display solution"]
     server["Application Server<br/>Python + FastAPI<br/><br/>API, orchestration, validation<br/>Current: GET /health and hold detection"]
     accounts["Account Management<br/><br/>Authentication, profiles,<br/>and preferences"]
-    analysis["Image Analysis<br/>Local Roboflow + OpenCV<br/><br/>Hold/volume localization and color estimation"]
+    analysis["Image Analysis Adapter<br/>OpenCV color estimation<br/>Normalized bounding boxes"]
+    worker["Local Roboflow Worker<br/>Python 3.12 · port 8765<br/>Pretrained hold/volume model"]
+    config["Private root .env<br/>Roboflow API key"]
     solver["Route Solution Engine<br/><br/>Hold graph, reachability,<br/>and movement sequence"]
     database[("PostgreSQL<br/><br/>Accounts, profiles,<br/>and feedback")]
 
     client -->|"HTTP/JSON"| server
     server -->|"account data"| accounts
     server -->|"wall image"| analysis
+    analysis -->|"Local HTTP /infer"| worker
+    worker -->|"Hold and volume predictions"| analysis
+    config -->|"Server-side configuration"| worker
     analysis -->|"detected holds"| server
     server -->|"detected holds"| solver
     accounts -.->|"persistent data"| database
@@ -52,7 +57,7 @@ flowchart TB
     classDef implemented fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#0f172a
     classDef planned fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a
     classDef data fill:#e2e8f0,stroke:#64748b,stroke-width:2px,color:#0f172a
-    class client,server,analysis implemented
+    class client,server,analysis,worker,config implemented
     class accounts,solver planned
     class database data
 ```
@@ -61,7 +66,7 @@ flowchart TB
 
 ![Deployment diagram](docs/deployment-diagram.png)
 
-The diagram describes the target architecture.
+The static diagrams describe the original target architecture; the Mermaid diagram includes the current hold-detection worker.
 
 # Prerequisites
 
@@ -219,7 +224,7 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | Feature | What it does | How to use it |
 |---|---|---|
 | Photo upload and preview | Accepts JPEG/PNG photos up to 10 MiB, checks the file type and size, and displays a preview. | Choose a file using **Wall photo**. Choose another file to replace it before detection. |
-| Hold detection and outlines | Returns candidate holds and draws labeled boxes on the uploaded photo. An empty result asks the climber to retake the photo. | Start the server and client, choose a photo, and press **Detect holds**. |
+| Hold detection and outlines | Local Roboflow inference detects holds and volumes; OpenCV estimates colors, and the client draws labeled boxes. An empty result asks the climber to retake the photo. | Run `bash start.sh`, choose a photo, and press **Detect holds**. |
 | Hold selection | Selects a color group, supports individual corrections and keyboard input, and displays the selected-hold count. | Click a hold to choose its color group, then click holds to add or remove them. See [Hold selection](#hold-selection). |
 | Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then use **Mark start** and **Mark finish**. See [Start and finish holds](#start-and-finish-holds). |
 | Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Some detection failures also display this labeled sample wall. |
@@ -228,7 +233,19 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | PostgreSQL connection check | Runs a standalone database connectivity check and prints the result. | Follow the [database setup](application-server/README.md#database), set `DATABASE_URL`, and run `python check_db.py` from `application-server/`. |
 | Automated checks | Runs server and client tests and builds the client in CI. | Follow [Automated checks](#automated-checks) locally, or inspect the checks on a PR targeting `main`. |
 
-The current Roboflow detector achieved 96.1% hold precision and 84.1% hold recall on four manually labeled images, excluding transparent holds. The original 20-image acceptance criterion remains unverified; color classification can also misidentify wall background. See the [Roboflow evaluation](docs/roboflow-evaluation.md).
+## Hold detection evaluation
+
+Model: `climbing-holds-and-volumes-dricw/1`. Four manually labeled wall photographs, excluding transparent holds; confidence threshold 0.50 and class-aware one-to-one matching at IoU >= 0.50.
+
+| Object type | Ground truth | Predicted | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|
+| Holds | 88 | 77 | 96.1% | 84.1% | 89.7% |
+| Volumes | 21 | 24 | 75.0% | 85.7% | 80.0% |
+| Overall | 109 | 101 | 91.1% | 84.4% | 87.6% |
+
+Hold recall exceeds the 75% target on this limited set. The original 20-image acceptance criterion remains unverified. Transparent holds and broader generalization are untested. OpenCV color estimates can confuse wall background with orange holds or gray volumes with blue holds. If the local worker is unavailable, the API returns HTTP 503 rather than falling back to OpenCV localization.
+
+See the [Roboflow evaluation](docs/roboflow-evaluation.md) and [visual comparisons in PR #52](https://github.com/stevenrocca3/ClimbAssist/pull/52).
 
 **Doesn't work yet**
 
@@ -237,13 +254,17 @@ The current Roboflow detector achieved 96.1% hold precision and 84.1% hold recal
 - Deployment beyond local machines
 
 # Build Plan
-We plan to build ClimbAssist as a web app with a React and TypeScript frontend, so climbers can use it from their phone’s browser without installing anything. The backend will be in Python using FastAPI, with OpenCV for image processing and PyTorch for the hold detection model, and PostgreSQL to store accounts and climber profiles. The thing we are least sure about is whether a pretrained model can find at least 75% of holds (NFR2) on real gym photos. If it can’t, we will have to label our own wall images and fine-tune the model, which could take a big part of Sprints 3 and 4.
+We plan to build ClimbAssist as a web app with a React and TypeScript frontend, so climbers can use it from their phone’s browser without installing anything. The backend will be in Python using FastAPI, with OpenCV for color estimation and local Roboflow inference for hold detection, and PostgreSQL to store accounts and climber profiles. **Hold detection update:** The pretrained local Roboflow model is now integrated (PR #51), with OpenCV retained for color estimation. The four-image benchmark achieved 84.1% hold recall; broader validation against the original NFR2 acceptance criterion remains outstanding.
 
 # Repository Layout
 
 - [`application-server/`](application-server/) - FastAPI health and hold-detection endpoints, plus the database connection check
 - [`web-client/`](web-client/) - React/TypeScript photo upload, hold outlines, and selection with Vite
 - [`image-analysis/`](image-analysis/) - Roboflow adapter and OpenCV color estimation subsystem
+- [`scripts/start_roboflow_worker.sh`](scripts/start_roboflow_worker.sh) - isolated local model worker setup
+- [`scripts/run_roboflow_evaluation.sh`](scripts/run_roboflow_evaluation.sh) - hold detection benchmark
+- [`start.sh`](start.sh) - unified local startup launcher
+- [`docs/roboflow-local-detection.md`](docs/roboflow-local-detection.md) - detector configuration and setup
 - [`route-solution-engine/`](route-solution-engine/) - planned route-solving subsystem
 - [`account-management/`](account-management/) - planned accounts and profiles subsystem
 - [`user-stories.md`](user-stories.md) - product requirements and acceptance criteria
