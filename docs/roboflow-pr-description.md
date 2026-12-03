@@ -15,5 +15,4 @@ worker; photographs are never sent to the hosted Roboflow API.
 - [ ] Verify licensing and no committed secrets/weights
 
 ## AI assistance
-ChatGPT produced the adapter, worker, tests and docs. Human review
-and CS 1530 prompt disclosure are required.
+Generative AI assisted with code implementation, testing, and documentation. The developer directed model selection, dataset preparation, manual annotation, performance evaluation, integration, and debugging. AI usage is documented in accordance with CS 1530 requirements.
