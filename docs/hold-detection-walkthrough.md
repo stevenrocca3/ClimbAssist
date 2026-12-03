@@ -94,20 +94,6 @@ the five attached wall photos in the original attachment order. Use the labeled
 totals of `6`, `31`, `25`, `6`, and `12` to calculate count-based percentages;
 these percentages are not labeled IoU recall.
 
-### Wall-photo demo screenshots
-
-These screenshots show the local overlay with the restored saturated-color OpenCV detector:
-
-![6 holds gray](<6 holds gray.png>)
-
-![25 holds](<25 holds.png>)
-
-![31 holds](<31 holds.png>)
-
-![6 holds](<6 holds.png>)
-
-![12 holds](<12 holds.png>)
-
 ## 6. Start the client
 
 The unused hold-overlay page is gone. Upload, detection, and selection all happen
@@ -122,14 +108,10 @@ npm run dev
 
 Open `http://localhost:5173` while the API is running.
 
-![Detected holds](hold-detection-demo.png)
-
 Choose `image-analysis/fixtures/representative-holds.png` and press **Detect holds**.
 Verify two outlined hold boxes and labels appear.
 
 Choose `image-analysis/fixtures/representative-empty.png`.
-
-![No holds result](hold-detection-empty.png)
 
 Verify: the page shows `No holds found. Retake the photo.` and no outline is left
 from the previous image.

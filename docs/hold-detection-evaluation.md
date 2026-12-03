@@ -20,11 +20,11 @@ rather than one-to-one IoU recall:
 
 | Image | Labeled holds | Detected holds | Count-based percentage |
 |---|---:|---:|---:|
-| ![6 holds gray](<6 holds gray.png>)<br>Screenshot 2026-11-20 at 9.06.35 PM.png | 6 | 10 | 166.7% |
-| ![31 holds](<31 holds.png>)<br>Screenshot 2026-11-20 at 9.04.06 PM.png | 31 | 1 | 3.2% |
-| ![25 holds](<25 holds.png>)<br>Screenshot 2026-11-20 at 9.04.54 PM.png | 25 | 15 | 60.0% |
-| ![6 holds](<6 holds.png>)<br>Screenshot 2026-11-20 at 9.06.02 PM.png | 6 | 6 | 100.0% |
-| ![12 holds](<12 holds.png>)<br>UoPitts4.png | 12 | 5 | 41.7% |
+| Screenshot 2026-11-20 at 9.06.35 PM.png | 6 | 10 | 166.7% |
+| Screenshot 2026-11-20 at 9.04.06 PM.png | 31 | 1 | 3.2% |
+| Screenshot 2026-11-20 at 9.04.54 PM.png | 25 | 15 | 60.0% |
+| Screenshot 2026-11-20 at 9.06.02 PM.png | 6 | 6 | 100.0% |
+| UoPitts4.png | 12 | 5 | 41.7% |
 
 The five-photo run produced 37 detector candidates across 80 labeled holds,
 which is a raw 46.25% count ratio. The 166.7% entry for

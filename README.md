@@ -1,15 +1,15 @@
 # Team Name
 The Climbers
 
-# Members
+# Team
 
-| Name | Title | GitHub | LinkedIn |
-|---|---|---|---|
-| Steven Rocca    |  Product Owner | [@stevenrocca3](https://github.com/stevenrocca3) | [Steven Rocca](https://www.linkedin.com/in/steven-rocca3/)     |
-| Denys Tsinyk    |   Scrum Master | [@denystsinyk](https://github.com/denystsinyk)   | [Denys Tsinyk](https://www.linkedin.com/in/denystsinyk/)       |
-| Roger Torres    |    Developer   | [@rTorresro](https://github.com/rTorresro)       | [Roger Torres](https://www.linkedin.com/in/rogertorresro/)     |                        |                
-| Jayson Dang     |    Developer   | [@Zaku-Seven](https://github.com/Zaku-Seven)     | [Jayson Dang](https://www.linkedin.com/in/jbdang/)             |
-| Samuel Gombiner |    Developer   | [@sgombiner](https://github.com/sgombiner)       | [Samuel Gombiner](https://www.linkedin.com/in/sam-gombiner/)   |
+| Member | Role | Contributions |
+|---|---|---|
+| [Steven Rocca](https://github.com/stevenrocca3) | Product Owner | CI, database check, marker documentation |
+| [Denys Tsinyk](https://github.com/denystsinyk) | Scrum Master | Hold selection, route solver, route viewer, detection errors |
+| [Roger Torres](https://github.com/rTorresro) | Developer | Request cancellation, hold labels, start and finish markers |
+| [Jayson Dang](https://github.com/Zaku-Seven) | Developer | Photo upload, hold box validation, overlay cleanup, demo prep |
+| [Samuel Gombiner](https://github.com/sgombiner) | Developer | Hold detection, Roboflow integration and evaluation, app startup |
 
 # Project Purpose
 Help PittRec Center climbers by analyzing pictures of the climbing wall courses to display the most effective algorithm for completion.
@@ -46,26 +46,10 @@ Linux. On Windows, use WSL and install the prerequisites inside WSL.
 Allow several minutes, several GB of free disk space, and an internet connection
 for the first launch while packages and model files download. If a download is
 interrupted, run `bash start.sh` again once the connection is back. The app
-uses ports 5173, 8000, and 8765. PostgreSQL is optional and only used for the standalone
-[database check](application-server/README.md#database).
+uses ports 5173, 8000, and 8765. PostgreSQL is optional and only used for the
+standalone [database check](application-server/README.md#database).
 
-# Try a Route
-
-1. Choose a JPEG or PNG under **Wall photo** and press **Detect holds**.
-2. Tap a hold to select its color group. Use **Show all holds** if you want to
-   add holds outside that group.
-3. Press **Continue to start** and mark one or two holds. Press **Continue to
-   finish** and mark a different hold.
-4. Press **Generate route**. Use **Back**, **Next step**, or **All steps** to
-   follow the highlighted holds. **Try another move** asks for an alternative.
-
-The [demo guide](docs/presentation-demo.md) has a tested wall photo and a
-sample-wall backup. **Use sample wall** loads predefined holds. The API
-still needs to be running to generate a route.
-
-For a quick check after startup, run `curl http://127.0.0.1:8000/health` and
-look for `{"status":"ok"}`. Then try the [sample wall walkthrough](docs/presentation-demo.md#backup)
-to see a suggested route in the browser.
+Use the [demo guide](docs/presentation-demo.md) to try a route.
 
 # Tech Stack
 
@@ -77,33 +61,6 @@ to see a suggested route in the browser.
 | Route planning | Python, breadth-first search |
 | Optional database check | PostgreSQL, SQLAlchemy, psycopg |
 
-# Team Contributions
-
-| Member | Contributions |
-|---|---|
-| Steven Rocca | CI and health regression test, PostgreSQL connection check, marker documentation ([#29], [#26], [#50]). |
-| Denys Tsinyk | Hold selection and manual corrections, route solver and step viewer, detection error handling ([#34], [#54], [#55]). |
-| Roger Torres | Cancellation of stale detection requests, readable hold labels, start and finish marking ([#33], [#47], [#48]). |
-| Jayson Dang | Photo upload, hold box validation, overlay cleanup and demo preparation ([#30], [#31], [#49]). |
-| Samuel Gombiner | Hold detection, local Roboflow integration and evaluation, unified startup ([#32], [#51], [#52], [#53]). |
-
-[#26]: https://github.com/stevenrocca3/ClimbAssist/pull/26
-[#29]: https://github.com/stevenrocca3/ClimbAssist/pull/29
-[#30]: https://github.com/stevenrocca3/ClimbAssist/pull/30
-[#31]: https://github.com/stevenrocca3/ClimbAssist/pull/31
-[#32]: https://github.com/stevenrocca3/ClimbAssist/pull/32
-[#33]: https://github.com/stevenrocca3/ClimbAssist/pull/33
-[#34]: https://github.com/stevenrocca3/ClimbAssist/pull/34
-[#47]: https://github.com/stevenrocca3/ClimbAssist/pull/47
-[#48]: https://github.com/stevenrocca3/ClimbAssist/pull/48
-[#49]: https://github.com/stevenrocca3/ClimbAssist/pull/49
-[#50]: https://github.com/stevenrocca3/ClimbAssist/pull/50
-[#51]: https://github.com/stevenrocca3/ClimbAssist/pull/51
-[#52]: https://github.com/stevenrocca3/ClimbAssist/pull/52
-[#53]: https://github.com/stevenrocca3/ClimbAssist/pull/53
-[#54]: https://github.com/stevenrocca3/ClimbAssist/pull/54
-[#55]: https://github.com/stevenrocca3/ClimbAssist/pull/55
-
 # Current Limits
 
 - Detection measured **84.1% hold recall on four labeled photos**. The original
@@ -113,26 +70,10 @@ to see a suggested route in the browser.
   are outside the model.
 - Accounts, profiles, feedback, and deployment beyond local machines remain planned.
 
-# Checks
-
-[GitHub Actions](.github/workflows/ci.yml) runs server and client tests and
-builds the web client on PRs to `main`.
-
-- Server: from `application-server/` with the virtual environment active,
-  run `python -m pip install -r requirements-test.txt`, then
-  `python -m unittest discover -s tests -v`.
-- Client: from `web-client/`, run `npm test` and `npm run build` after setup.
-
-For manual startup, see the [server](application-server/README.md),
-[web client](web-client/README.md), and [detector](docs/roboflow-local-detection.md)
-guides.
-
 # Architecture
 
-The Sprint 3 subsystem decomposition is shown below, updated to reflect the
-implemented local hold-detection worker and route solver. The application
-server coordinates image analysis and route solving; account data stored
-in PostgreSQL remains part of the target architecture.
+The application server coordinates hold detection and route planning. Account
+management and PostgreSQL storage are part of the planned architecture.
 
 ```mermaid
 flowchart TB
@@ -164,15 +105,6 @@ flowchart TB
     class accounts planned
     class database data
 ```
-
-![Sprint 3 subsystem decomposition](docs/subsystem-decomposition.png)
-
-![Deployment diagram](docs/deployment-diagram.png)
-
-The static diagrams describe the original target architecture; the Mermaid diagram includes the current hold-detection worker.
-
-# Build Plan
-We plan to build ClimbAssist as a web app with a React and TypeScript frontend, so climbers can use it from their phone’s browser without installing anything. The backend will be in Python using FastAPI, with OpenCV for color estimation and local Roboflow inference for hold detection, and PostgreSQL to store accounts and climber profiles. **Hold detection update:** The pretrained local Roboflow model is now integrated (PR #51), with OpenCV retained for color estimation. The four-image benchmark achieved 84.1% hold recall; broader validation against the original NFR2 acceptance criterion remains outstanding.
 
 # Repository Layout
 
