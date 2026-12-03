@@ -66,5 +66,4 @@ backend and model have incompatible Pillow/NumPy dependency versions.
 Do not commit secrets, weights, caches, or generated evaluation results.
 Verify licensing before commercial distribution.
 
-GenAI disclosure: ChatGPT drafted the adapter, worker, tests and documentation.
-Human verification and appendix disclosure are required for CS 1530.
+GenAI disclosure: Generative AI assisted with code implementation, testing, and documentation. The developer directed model selection, dataset preparation, manual annotation, performance evaluation, integration, and debugging. AI usage is documented in accordance with CS 1530 requirements.
