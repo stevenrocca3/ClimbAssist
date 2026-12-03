@@ -1,6 +1,7 @@
 # Application Server
 
-The application server is the Python FastAPI backend. It accepts requests from the web client and coordinates image analysis, route solving, and account data stored in PostgreSQL.
+The application server is the Python FastAPI backend. It accepts requests from
+the web client and coordinates hold detection and route planning.
 
 Status: includes `GET /health`, `POST /api/holds/detect`, `POST /api/routes/solve`, and `POST /api/routes/alternative`.
 
@@ -43,7 +44,7 @@ endpoint needs PostgreSQL or an account.
 
 ## Database
 
-The server uses PostgreSQL 16 (tested with 16.15), run locally.
+The optional database connection check was tested with local PostgreSQL 16.15.
 
 Create a local database and user for ClimbAssist (use your own password):
 

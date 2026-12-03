@@ -1,15 +1,13 @@
 # Issue #4 Hold Detection Walkthrough
 
-Refs #4
-
-This walkthrough covers the hold detector, FastAPI contract, isolated demo, and
-the smaller five-photo hold-detection test. The confirmed photograph was not in
-the repository.
+Historical Sprint 5 walkthrough for the OpenCV detector (Refs #4). For the
+current app, use the [root setup guide](../README.md#how-to-run) and the
+[demo walkthrough](presentation-demo.md).
 
 ## 1. Create and enter the branch
 
 ```bash
-cd /Users/samgombiner/Documents/GitHub/ClimbAssist
+cd ClimbAssist
 git switch -c feature/hold-detection
 git --no-pager status --short --branch
 ```
