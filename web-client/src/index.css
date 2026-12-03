@@ -1,7 +1,10 @@
 :root {
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: #1c1917;
-  background: #f7f4ef;
+  background: #f5f6f2;
+  --surface: #fff;
+  --border: #dce1d6;
+  --accent: #31551e;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -19,21 +22,16 @@ main {
 }
 
 h1 {
-  margin: 0 0 8px;
-  font-size: 2rem;
-  font-weight: 600;
+  margin: 0 0 14px;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
 }
 
-.intro,
 .hint,
 .notice,
 .error {
   margin: 0;
-}
-
-.intro {
-  margin-bottom: 16px;
-  line-height: 1.4;
 }
 
 .card {
@@ -41,16 +39,44 @@ h1 {
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #fff;
-  border: 1px solid #e7e0d6;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
 }
 
-.file-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.photo-source summary {
+  cursor: pointer;
   font-weight: 600;
+}
+
+.photo-source:not([open]) summary {
+  color: #57534e;
+  font-size: 0.9rem;
+}
+
+.photo-controls {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.photo-controls input {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.photo-controls input::file-selector-button {
+  min-height: 44px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f5f6f2;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .hint {
@@ -80,19 +106,27 @@ button {
   padding: 0 14px;
   border: 0;
   border-radius: 10px;
-  background: #3f6212;
+  background: var(--accent);
   color: #fff;
   font: inherit;
   font-weight: 600;
+  cursor: pointer;
 }
 
 button.secondary {
-  background: #e7e5e4;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: #1c1917;
 }
 
 button:disabled {
   opacity: 0.45;
+  cursor: default;
+}
+
+:where(button, summary, input):focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 3px;
 }
 
 .preview,
@@ -178,14 +212,85 @@ button:disabled {
   pointer-events: none;
 }
 
+.hold-steps {
+  font-weight: 500;
+}
+
+.hold-id-right {
+  left: auto;
+  right: 0;
+}
+
+.hold-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.setup-prompt {
+  flex: 1 1 14rem;
+}
+
+.setup-prompt h2 {
+  font-size: 1.15rem;
+  margin: 0 0 4px;
+}
+
+.setup-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setup-footer.actions {
+  flex-direction: row;
+}
+
+.route-preview .hold:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.route-screen {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.route-screen h1 {
+  margin-bottom: 8px;
+}
+
+.route-screen .card {
+  gap: 8px;
+}
+
+.route-preview {
+  width: min(100%, calc(clamp(130px, 100dvh - 365px, 620px) * var(--photo-ratio, 1)));
+  margin-inline: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button.text-button {
+  color: #57534e;
+  background: transparent;
+  padding-inline: 0;
+  text-decoration: underline;
+}
+
 .summary {
   margin: 0;
   font-weight: 600;
-}
-
-.file-label input {
-  max-width: 100%;
-  min-width: 0;
 }
 
 .route-planner {
@@ -195,9 +300,18 @@ button:disabled {
   min-width: 0;
 }
 
+.route-screen .route-planner {
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
 .route-planner h2,
 .current-move p {
   margin: 0;
+}
+
+.route-planner h2 {
+  font-size: 1.15rem;
 }
 
 .route-planner p,
@@ -207,11 +321,65 @@ button:disabled {
 
 .current-move {
   display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 2px solid #1d4ed8;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid #bfdbfe;
+  border-left: 3px solid #1d4ed8;
   border-radius: 10px;
   background: #eff6ff;
+}
+
+.current-move strong {
+  font-size: 1.13rem;
+}
+
+.step-navigation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.step-navigation button {
+  padding-inline: 6px;
+  font-size: 0.9rem;
+}
+
+.route-option {
+  justify-self: start;
+}
+
+.step-dialog {
+  width: min(26rem, calc(100% - 32px));
+  max-height: min(75dvh, 32rem);
+  box-sizing: border-box;
+  padding: 0 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.step-dialog::backdrop {
+  background: rgb(28 25 23 / 45%);
+}
+
+.step-dialog-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px;
+  background: var(--surface);
+  z-index: 1;
+}
+
+.reset-actions {
+  margin-top: 4px;
+}
+
+.route-screen .reset-actions {
+  display: inline-flex;
+  margin-left: 16px;
 }
 
 .hold-current {

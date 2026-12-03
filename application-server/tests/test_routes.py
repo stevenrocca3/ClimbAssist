@@ -63,6 +63,27 @@ class RouteTest(unittest.TestCase):
         self.assert_complete(payload, body)
         self.assertEqual(body["initial_hands"], {"left_hand": "start-left", "right_hand": "start-right"})
 
+    def test_longer_default_reach_still_uses_selected_intermediate_holds(self):
+        def box(id, x, y):
+            return {"id": id, "x": x, "y": y, "width": 0.02, "height": 0.02, "color": "yellow"}
+
+        payload = {
+            "holds": [box("start", 0.4, 0.8), box("middle", 0.4, 0.59),
+                      box("finish", 0.4, 0.38), box("side", 0.7, 0.59)],
+            "start_ids": ["start"],
+            "finish_id": "finish",
+        }
+        response = self.client.post("/api/routes/solve", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assert_complete(payload, response.json())
+        self.assertEqual([move["to_hold_id"] for move in response.json()["moves"]], ["middle", "finish"])
+
+        payload["holds"] = [hold for hold in payload["holds"] if hold["id"] != "middle"]
+        response = self.client.post("/api/routes/solve", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assert_complete(payload, response.json())
+        self.assertEqual([move["to_hold_id"] for move in response.json()["moves"]], ["finish"])
+
     def test_unreachable_returns_no_partial_sequence(self):
         body = self.client.post("/api/routes/solve", json=fixture("unreachable")).json()
         self.assertEqual(body["status"], "no_solution")
