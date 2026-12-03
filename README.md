@@ -189,18 +189,14 @@ For manual startup, press Ctrl+C in each service terminal when finished testing.
 
 1. Open <http://localhost:5173> and upload a photo, then press **Detect holds**. To try the interface without the server, press **Use sample wall**.
 2. Click or tap a hold to select all detected holds of that color. Selected holds have a check mark and a stronger outline.
-3. Click individual holds to add or remove them. The selected-hold count updates below the photo. Keyboard users can Tab to a hold and press Enter or Space.
+3. Only the selected holds stay outlined. Click a selected hold to remove it, or press **Show all holds** to add others. Keyboard users can Tab to a hold and press Enter or Space.
 4. Press **Clear selection** to choose a different color group. Replacing the photo, detecting again, loading the sample wall, or starting over resets the selection.
 
 ## Start and finish holds
 
-Once at least one hold is selected, three tap modes appear below the photo.
-
-1. Press **Mark start** and tap one or two selected holds. Tap a start hold again to unmark it. A third start hold is ignored.
-2. Press **Mark finish** and tap one selected hold. Tapping another selected hold moves the finish, and tapping the finish hold again clears it.
-3. Press **Edit route** to go back to adding or removing holds.
-
-START and FINISH labels appear on the marked holds, and the status line shows how many are marked. A hold cannot be both a start and the finish (marking a start hold as the finish moves it from start to finish), and only selected holds can be marked. Removing a marked hold from the selection drops its marker, and clearing the selection or changing the photo clears all markers.
+1. Select at least two holds and press **Continue to start**. Tap one or two holds for the start.
+2. Press **Continue to finish** and mark one different hold. Tap a marked hold again to clear it.
+3. Use the back buttons to revisit the previous step. After generating a route, **Edit route** takes you back to the start step.
 
 ## Suggested routes and movement instructions
 
@@ -208,8 +204,8 @@ START and FINISH labels appear on the marked holds, and the status line shows ho
    On **Use sample wall**, choose yellow holds, mark `h1` as start and `h6` as finish.
 2. Press **Generate route**. It remains disabled until a start and finish exist.
 3. Read the suggested hand placement and positioning tip. The current target is
-   highlighted blue. Start holds are numbered 0, and later numbers show the order
-   holds are used; a hold can have several numbers when it is used more than once.
+   highlighted blue. Each label keeps its hold ID and shows the route step
+   numbers next to it. A hold may appear in several steps.
 4. Use **Next step**, **Previous step**, or **All steps** to inspect a movement.
 5. Press **Try another move** at any step. Earlier movements are preserved; the
    solver searches for a different movement and a complete continuation to the
@@ -266,7 +262,7 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | Photo upload and preview | Accepts JPEG/PNG photos up to 10 MiB, checks the file type and size, and displays a preview. | Choose a file using **Wall photo**. Choose another file to replace it before detection. |
 | Hold detection and outlines | Local Roboflow inference detects holds and volumes; OpenCV estimates colors, and the client draws labeled boxes. An empty result asks the climber to retake the photo. | Run `bash start.sh`, choose a photo, and press **Detect holds**. |
 | Hold selection | Selects a color group, supports individual corrections and keyboard input, and displays the selected-hold count. | Click a hold to choose its color group, then click holds to add or remove them. See [Hold selection](#hold-selection). |
-| Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then use **Mark start** and **Mark finish**. See [Start and finish holds](#start-and-finish-holds). |
+| Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then follow **Continue to start** and **Continue to finish**. See [Start and finish holds](#start-and-finish-holds). |
 | Suggested hand sequence | Searches for a complete sequence in the image-space reach model or reports no solution. | Mark start/finish and press **Generate route** with the server running. |
 | Movement steps and alternatives | Numbers the photo, highlights the current target, names the hand/hold, and provides a generic positioning tip. | Use **Next step**, **Previous step**, **All steps**, or **Try another move**. |
 | Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Detection errors keep your uploaded photo and never switch to the sample automatically. |

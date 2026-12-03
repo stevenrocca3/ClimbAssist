@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { hasStartAndFinish, type Hold, type RouteMarkers } from './holds'
 import { createLatestOperation } from './latestOperation'
 import { isAlternativeAtStep, parseRouteResult, routeError, type RouteRequest, type RouteView } from './routes'
@@ -17,13 +17,14 @@ export function RoutePlanner({ holds, markers, apiUrl, disabled, view, onViewCha
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const stepsDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => () => operations.cancel(), [operations])
 
   async function generate(alternative: boolean) {
     if (!markers.finishId || !hasStartAndFinish(markers)) return
     const request: RouteRequest = {
-      holds, start_ids: markers.startIds, finish_id: markers.finishId, max_reach: 0.35,
+      holds, start_ids: markers.startIds, finish_id: markers.finishId,
     }
     const signal = operations.start()
     const timeout = AbortSignal.timeout(8000)
@@ -59,7 +60,7 @@ export function RoutePlanner({ holds, markers, apiUrl, disabled, view, onViewCha
         setError('The alternative did not preserve the earlier steps or change this move. Your original route is unchanged.')
         return
       }
-      setMessage(result.message)
+      setMessage(result.status === 'solved' ? null : result.message)
       if (result.status === 'solved') {
         onViewChange({ solution: result, stepIndex: alternative && view ? view.stepIndex : 0 })
       }
@@ -75,43 +76,56 @@ export function RoutePlanner({ holds, markers, apiUrl, disabled, view, onViewCha
   const move = view?.solution.moves[view.stepIndex]
   return (
     <section className="route-planner" aria-label="Route solution">
-      <h2>Suggested route</h2>
-      <p className="hint">Plans hand placements from this photo using a simple distance model. Feet and personal reach are not modeled.</p>
-      <button type="button" onClick={() => generate(false)} disabled={disabled || busy || holds.length > 80 || !hasStartAndFinish(markers)}>
-        {busy ? 'Planning…' : 'Generate route'}
-      </button>
+      {!view ? (
+        <button type="button" onClick={() => generate(false)} disabled={disabled || busy || holds.length > 80 || !hasStartAndFinish(markers)}>
+          {busy ? 'Planning…' : 'Generate route'}
+        </button>
+      ) : null}
       {holds.length > 80 ? <p className="hint">Select at most 80 holds for route generation.</p> : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
       {message ? <p className="notice" role="status">{message}</p> : null}
       {view && move ? (
         <>
-          <p className="hint">Start: left hand on {view.solution.initial_hands.left_hand}; right hand on {view.solution.initial_hands.right_hand}. Start holds are numbered 0.</p>
+          <h2 className="visually-hidden">Suggested route</h2>
+          {view.stepIndex === 0 ? <p className="hint">
+            {view.solution.initial_hands.left_hand === view.solution.initial_hands.right_hand
+              ? `Start with both hands on hold ${view.solution.initial_hands.left_hand.replace(/^hold-/, '')}.`
+              : `Start with your left hand on hold ${view.solution.initial_hands.left_hand.replace(/^hold-/, '')} and right hand on hold ${view.solution.initial_hands.right_hand.replace(/^hold-/, '')}.`}
+          </p> : null}
           <div className="current-move" role="status" aria-live="polite">
-            <strong>Step {view.stepIndex + 1} of {view.solution.moves.length}: {move.description}</strong>
-            <p>{move.positioning_tip}</p>
+            <span className="hint">Step {view.stepIndex + 1} of {view.solution.moves.length}</span>
+            <strong>{move.limb === 'left_hand' ? 'Left' : 'Right'} hand to hold {move.to_hold_id.replace(/^hold-/, '')}</strong>
+            <p className="hint">{move.positioning_tip}</p>
           </div>
-          <div className="actions" aria-label="Step navigation">
-            <button type="button" className="secondary" disabled={busy || view.stepIndex === 0}
-              onClick={() => onViewChange({ ...view, stepIndex: view.stepIndex - 1 })}>Previous step</button>
-            <button type="button" className="secondary" disabled={busy || view.stepIndex === view.solution.moves.length - 1}
+          <div className="step-navigation" role="group" aria-label="Step navigation">
+            <button type="button" className="secondary" aria-label="Previous step" disabled={busy || view.stepIndex === 0}
+              onClick={() => onViewChange({ ...view, stepIndex: view.stepIndex - 1 })}>Back</button>
+            <button type="button" disabled={busy || view.stepIndex === view.solution.moves.length - 1}
               onClick={() => onViewChange({ ...view, stepIndex: view.stepIndex + 1 })}>Next step</button>
-            <button type="button" className="secondary" disabled={busy || disabled}
-              onClick={() => generate(true)}>Try another move</button>
+            <button type="button" className="secondary" onClick={() => stepsDialog.current?.showModal()}>All steps</button>
           </div>
-          <p className="hint">Server planning time: {view.solution.elapsed_ms.toFixed(1)} ms.</p>
-          <details>
-            <summary>All steps</summary>
+          <dialog className="step-dialog" ref={stepsDialog} aria-labelledby="steps-title">
+            <div className="step-dialog-header">
+              <h2 id="steps-title">All steps</h2>
+              <button type="button" className="secondary" onClick={() => stepsDialog.current?.close()}>Close</button>
+            </div>
             <ol className="route-steps">
               {view.solution.moves.map((step, index) => (
                 <li key={index}>
                   <button type="button" className="secondary" aria-current={index === view.stepIndex ? 'step' : undefined}
-                    disabled={busy} onClick={() => onViewChange({ ...view, stepIndex: index })}>
-                    Step {index + 1}: {step.description}
+                    disabled={busy} onClick={() => {
+                      onViewChange({ ...view, stepIndex: index })
+                      stepsDialog.current?.close()
+                    }}>
+                    {step.description}
                   </button>
                 </li>
               ))}
             </ol>
-          </details>
+            <p className="hint">Approximate reach from photo.</p>
+          </dialog>
+          <button type="button" className="text-button route-option" disabled={busy || disabled}
+            onClick={() => generate(true)}>{busy ? 'Finding another move…' : 'Try another move'}</button>
         </>
       ) : null}
     </section>

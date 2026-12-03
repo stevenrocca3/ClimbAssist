@@ -1,8 +1,6 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import {
   EMPTY_MARKERS,
-  MAX_START_HOLDS,
-  hasStartAndFinish,
   parseHolds,
   reconcileMarkers,
   toggleFinishHold,
@@ -12,7 +10,6 @@ import {
   type RouteMarkers,
 } from './holds'
 
-type MarkMode = 'select' | 'start' | 'finish'
 import { createLatestOperation } from './latestOperation'
 import { RoutePlanner } from './RoutePlanner'
 import { routeNumbers, type RouteView } from './routes'
@@ -22,6 +19,8 @@ import {
   DETECTION_TIMEOUT,
   detectionError,
 } from './detection'
+
+type RouteSetupStep = 'select' | 'start' | 'finish'
 
 const DEFAULT_API_URL = 'http://localhost:8000'
 const SAMPLE_IMAGE = '/fixtures/sample-wall.png'
@@ -54,11 +53,15 @@ function App() {
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [imageSrc, setImageSrc] = useState<string | null>(null)
+  const [photoRatio, setPhotoRatio] = useState(1)
   const [holds, setHolds] = useState<Hold[] | null>(null)
   const [selectedHoldIds, setSelectedHoldIds] = useState<string[] | null>(null)
+  const [showAllHolds, setShowAllHolds] = useState(false)
   const [markers, setMarkers] = useState<RouteMarkers>(EMPTY_MARKERS)
-  const [markMode, setMarkMode] = useState<MarkMode>('select')
+  const [setupStep, setSetupStep] = useState<RouteSetupStep>('select')
   const [routeView, setRouteView] = useState<RouteView | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  const viewingRoute = routeView !== null
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -81,12 +84,17 @@ function App() {
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
+  useEffect(() => {
+    if (viewingRoute) mainRef.current?.scrollIntoView({ block: 'start' })
+  }, [viewingRoute])
+
   function resetResult() {
+    setShowAllHolds(false)
     setRouteView(null)
     setHolds(null)
     setSelectedHoldIds(null)
     setMarkers(EMPTY_MARKERS)
-    setMarkMode('select')
+    setSetupStep('select')
     setImageSrc(null)
     setNotice(null)
   }
@@ -117,10 +125,11 @@ function App() {
   async function showSample(message: string, signal: AbortSignal) {
     const sample = await loadSampleHolds(signal)
     signal.throwIfAborted()
+    setShowAllHolds(false)
     setRouteView(null)
     setSelectedHoldIds(null)
     setMarkers(EMPTY_MARKERS)
-    setMarkMode('select')
+    setSetupStep('select')
     setHolds(sample)
     setImageSrc(SAMPLE_IMAGE)
     setNotice(message)
@@ -209,16 +218,16 @@ function App() {
     setRouteView(null)
     setSelectedHoldIds(next)
     setMarkers((current) => reconcileMarkers(current, next))
-    if (next === null) {
-      setMarkMode('select')
+    if (!next?.length) {
+      setShowAllHolds(false)
+      setSetupStep('select')
     }
   }
 
   function onHoldClick(holds: Hold[], holdId: string) {
-    setRouteView(null)
-    if (markMode === 'start') {
+    if (setupStep === 'start') {
       setMarkers((current) => toggleStartHold(current, selectedHoldIds, holdId))
-    } else if (markMode === 'finish') {
+    } else if (setupStep === 'finish') {
       setMarkers((current) => toggleFinishHold(current, selectedHoldIds, holdId))
     } else {
       changeSelection(toggleHoldSelection(holds, selectedHoldIds, holdId))
@@ -241,37 +250,41 @@ function App() {
   const numbers = routeView ? routeNumbers(routeView.solution) : null
   const currentHold = routeView?.solution.moves[routeView.stepIndex]?.to_hold_id
   const selectedHolds = holds?.filter((hold) => selectedHoldIds?.includes(hold.id)) ?? []
+  const canFilterHolds = selectedHolds.length > 0 && selectedHolds.length < (holds?.length ?? 0)
+  const visibleHolds = routeView
+    ? selectedHolds.filter(hold => numbers?.[hold.id])
+    : setupStep !== 'select' || (canFilterHolds && !showAllHolds)
+      ? selectedHolds
+      : holds
 
   return (
-    <main>
+    <main ref={mainRef} className={viewingRoute ? 'route-screen' : undefined}>
       <h1>ClimbAssist</h1>
-      <p className="intro">
-        Upload a photo of the wall, detect the holds, and select the holds for your route.
-      </p>
-
       <section className="card">
-        <label className="file-label" htmlFor="wall-photo">
-          Wall photo
-          <input
-            id="wall-photo"
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            onChange={onFile}
-          />
-        </label>
-        <p className="hint">JPEG or PNG, up to 10 MB. You can replace the photo before detecting holds.</p>
-
+        <details className="photo-source" open={!holds?.length}>
+          <summary>{holds?.length ? 'Change photo' : 'Wall photo'}</summary>
+          <div className="photo-controls">
+            <input
+              id="wall-photo"
+              aria-label="Wall photo"
+              aria-describedby="photo-format"
+              type="file"
+              accept="image/jpeg,image/png"
+              capture="environment"
+              onChange={onFile}
+            />
+            <p className="hint" id="photo-format">JPEG or PNG · Up to 10 MB</p>
+            <div className="actions">
+              <button type="button" onClick={onAnalyze} disabled={busy || !file}>
+                {busy ? 'Working…' : 'Detect holds'}
+              </button>
+              <button type="button" className="text-button" onClick={onUseSample} disabled={busy}>
+                Use sample wall
+              </button>
+            </div>
+          </div>
+        </details>
         {error ? <p className="error" role="alert">{error}</p> : null}
-
-        <div className="actions">
-          <button type="button" onClick={onAnalyze} disabled={busy || !file}>
-            {busy ? 'Working...' : 'Detect holds'}
-          </button>
-          <button type="button" className="secondary" onClick={onUseSample} disabled={busy}>
-            Use sample wall
-          </button>
-        </div>
 
         {previewUrl && !holds ? (
           <img className="preview" src={previewUrl} alt="Selected wall" />
@@ -279,25 +292,46 @@ function App() {
 
         {holds && imageSrc ? (
           <div className="result">
-            {notice ? <p className="notice">{notice}</p> : null}
-            {holds.length > 0 ? (
-              <p className="hint" id="hold-selection-help">
-                {selectedHoldIds === null
-                  ? 'Choose a hold to select its color group.'
-                  : 'Tap holds to add or remove them. Clear selection to choose another color group.'}
-              </p>
+            {notice ? <p className={viewingRoute ? 'hint' : 'notice'}>{viewingRoute && imageSrc === SAMPLE_IMAGE ? 'Sample wall' : notice}</p> : null}
+            {holds.length > 0 && !routeView ? (
+              <div className="hold-toolbar">
+                <div className="setup-prompt">
+                  <h2>{setupStep === 'select' ? 'Choose route holds' : setupStep === 'start' ? 'Mark the start' : 'Mark the finish'}</h2>
+                  <p className="hint" id="hold-selection-help">
+                    {setupStep === 'start'
+                      ? 'Tap one or two holds.'
+                      : setupStep === 'finish'
+                        ? 'Tap one finish hold.'
+                        : selectedHoldIds === null
+                          ? 'Tap a hold to select its color group.'
+                          : 'Tap to add or remove holds.'}
+                  </p>
+                </div>
+                {setupStep === 'select' && canFilterHolds ? (
+                  <button type="button" className="secondary" disabled={busy}
+                    onClick={() => setShowAllHolds(!showAllHolds)}>
+                    {showAllHolds ? 'Show selected holds' : 'Show all holds'}
+                  </button>
+                ) : null}
+              </div>
             ) : null}
-            <div className="stage">
-              <img src={imageSrc} alt="Climbing wall with outlined holds" />
-              {holds.map((hold) => (
+            <div className={routeView ? 'stage route-preview' : 'stage'}
+              style={routeView ? { '--photo-ratio': photoRatio } as CSSProperties : undefined}>
+              <img src={imageSrc} alt="Climbing wall with outlined holds"
+                onLoad={({ currentTarget }) => setPhotoRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)} />
+              {visibleHolds?.map((hold) => (
                 <button
                   type="button"
                   key={hold.id}
                   className={`hold${markers.startIds.includes(hold.id) ? ' hold-start' : ''}${markers.finishId === hold.id ? ' hold-finish' : ''}${currentHold === hold.id ? ' hold-current' : ''}`}
                   aria-label={`Hold ${hold.id}, ${hold.color}${markers.startIds.includes(hold.id) ? ', start' : ''}${markers.finishId === hold.id ? ', finish' : ''}${numbers?.[hold.id] ? `, steps ${numbers[hold.id].join(', ')}` : ''}${currentHold === hold.id ? ', current step' : ''}`}
-                  aria-pressed={selectedHoldIds?.includes(hold.id) ?? false}
-                  aria-describedby="hold-selection-help"
-                  disabled={busy}
+                  aria-pressed={routeView ? undefined : setupStep === 'start'
+                    ? markers.startIds.includes(hold.id)
+                    : setupStep === 'finish'
+                      ? markers.finishId === hold.id
+                      : selectedHoldIds?.includes(hold.id) ?? false}
+                  aria-describedby={routeView ? undefined : 'hold-selection-help'}
+                  disabled={busy || Boolean(routeView) || (setupStep === 'finish' && markers.startIds.includes(hold.id))}
                   onClick={() => onHoldClick(holds, hold.id)}
                   style={{
                     left: `${hold.x * 100}%`,
@@ -308,51 +342,43 @@ function App() {
                   }}
                   title={`${hold.id} ${hold.color}`}
                 >
-                  {!numbers || numbers[hold.id] ? (
-                    <span className="hold-id" aria-hidden="true">
-                      {numbers
-                        ? numbers[hold.id].join(', ')
-                        : <>{markers.startIds.includes(hold.id) ? 'START ' : ''}
-                          {markers.finishId === hold.id ? 'FINISH ' : ''}
-                          {selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}{hold.id.replace(/^hold-/, '')}</>}
-                    </span>
-                  ) : null}
+                  <span className={hold.x > 0.6 ? 'hold-id hold-id-right' : 'hold-id'} aria-hidden="true">
+                    {setupStep === 'select' && selectedHoldIds?.includes(hold.id) ? '✓ ' : ''}
+                    {hold.id.replace(/^hold-/, '')}
+                    {!routeView && (markers.startIds.includes(hold.id) ? ' · Start' : markers.finishId === hold.id ? ' · Finish' : '')}
+                    {numbers?.[hold.id]?.some(step => step > 0) ? (
+                      <span className="hold-steps">
+                        {' · Step '}{numbers[hold.id].filter(step => step > 0).join(', ')}
+                      </span>
+                    ) : null}
+                  </span>
                 </button>
               ))}
             </div>
-            <p className="summary" role="status">
-              {holds.length === 0
-                ? 'No holds outlined.'
-                : `${selectedHoldIds?.length ?? 0} of ${holds.length} holds selected.`}
-            </p>
-            {selectedHoldIds !== null && selectedHoldIds.length > 0 ? (
-              <>
-                <div className="actions" role="group" aria-label="Tap mode">
-                  {(['select', 'start', 'finish'] as const).map((mode) => (
-                    <button
-                      type="button"
-                      key={mode}
-                      className={markMode === mode ? undefined : 'secondary'}
-                      aria-pressed={markMode === mode}
-                      onClick={() => setMarkMode(mode)}
-                      disabled={busy}
-                    >
-                      {mode === 'select' ? 'Edit route' : mode === 'start' ? 'Mark start' : 'Mark finish'}
-                    </button>
-                  ))}
+            {holds.length > 0 && setupStep === 'select' ? (
+              <div className="setup-footer">
+                <p className="summary" role="status">{selectedHolds.length} of {holds.length} holds selected.</p>
+                {selectedHolds.length === 1 ? <p className="hint">Select another hold so the start and finish can be different.</p> : null}
+                <div className="actions">
+                  <button type="button" disabled={busy || selectedHolds.length < 2}
+                    onClick={() => setSetupStep('start')}>Continue to start</button>
+                  {selectedHoldIds !== null ? (
+                    <button type="button" className="secondary" disabled={busy}
+                      onClick={() => changeSelection(null)}>Clear selection</button>
+                  ) : null}
                 </div>
-                <p className="summary" role="status">
-                  {`Start holds: ${markers.startIds.length} of ${MAX_START_HOLDS}. Finish hold: ${markers.finishId ? 'marked' : 'not marked'}.`}
-                </p>
-                <p className="hint">
-                  {markMode === 'start'
-                    ? 'Tap a selected hold to mark or unmark it as a start hold.'
-                    : markMode === 'finish'
-                      ? 'Tap a selected hold to mark, move or clear the finish hold.'
-                      : hasStartAndFinish(markers)
-                        ? 'Start and finish are marked.'
-                        : 'Mark one or two start holds and one finish hold to continue.'}
-                </p>
+              </div>
+            ) : null}
+            {setupStep === 'start' ? (
+              <div className="actions setup-footer">
+                <button type="button" disabled={busy || markers.startIds.length === 0}
+                  onClick={() => setSetupStep('finish')}>Continue to finish</button>
+                <button type="button" className="secondary" disabled={busy}
+                  onClick={() => setSetupStep('select')}>Back to holds</button>
+              </div>
+            ) : null}
+            {setupStep === 'finish' ? (
+              <>
                 <RoutePlanner
                   key={JSON.stringify({ holds: selectedHolds, markers })}
                   holds={selectedHolds}
@@ -362,20 +388,15 @@ function App() {
                   view={routeView}
                   onViewChange={setRouteView}
                 />
+                <button type="button" className={routeView ? 'text-button' : 'secondary'} disabled={busy}
+                  onClick={() => {
+                    setRouteView(null)
+                    setSetupStep('start')
+                  }}>{routeView ? 'Edit route' : 'Back to start'}</button>
               </>
             ) : null}
-            <div className="actions">
-              {holds.length > 0 ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => changeSelection(null)}
-                  disabled={busy || selectedHoldIds === null}
-                >
-                  Clear selection
-                </button>
-              ) : null}
-              <button type="button" className="secondary" onClick={onStartOver}>
+            <div className="actions reset-actions">
+              <button type="button" className="text-button" onClick={onStartOver}>
                 Start over
               </button>
             </div>

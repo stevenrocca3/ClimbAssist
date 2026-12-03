@@ -12,7 +12,7 @@ export type RouteRequest = {
   holds: Hold[]
   start_ids: string[]
   finish_id: string
-  max_reach: number
+  max_reach?: number
 }
 export type RouteResult = {
   status: 'solved' | 'no_solution' | 'no_alternative' | 'limit_reached'
