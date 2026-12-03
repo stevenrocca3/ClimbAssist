@@ -74,6 +74,6 @@ the API for this path.
 3. Click yellow hold `h1`. The page shows **6 of 10 holds selected**.
 4. Press **Clear selection**, then click blue hold `d1`. Both blue holds are selected: **2 of 10 holds selected**.
 
-Pressing **Detect holds** while the server cannot be reached also falls back to
-this sample wall and says the server could not be reached. Prefer the **Use
-sample wall** button during the presentation so the notice matches this script.
+Pressing **Detect holds** while the detector cannot be reached keeps the
+uploaded photo and shows an error. Press **Use sample wall** explicitly to
+switch to the backup; detection failures never replace the photo automatically.

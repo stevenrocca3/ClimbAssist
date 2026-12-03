@@ -16,6 +16,12 @@ type MarkMode = 'select' | 'start' | 'finish'
 import { createLatestOperation } from './latestOperation'
 import { RoutePlanner } from './RoutePlanner'
 import { routeNumbers, type RouteView } from './routes'
+import {
+  DETECTION_CONNECTION_ERROR,
+  DETECTION_INVALID_RESPONSE,
+  DETECTION_TIMEOUT,
+  detectionError,
+} from './detection'
 
 const DEFAULT_API_URL = 'http://localhost:8000'
 const SAMPLE_IMAGE = '/fixtures/sample-wall.png'
@@ -42,24 +48,6 @@ async function loadSampleHolds(signal: AbortSignal): Promise<Hold[]> {
     throw new Error('Sample holds are invalid')
   }
   return holds
-}
-
-async function readError(response: Response): Promise<string> {
-  try {
-    const payload = (await response.json()) as unknown
-    if (typeof payload === 'object' && payload !== null) {
-      const body = payload as Record<string, unknown>
-      if (typeof body.detail === 'string') {
-        return Promise.resolve(body.detail)
-      }
-      if (typeof body.error === 'string') {
-        return Promise.resolve(body.error)
-      }
-    }
-  } catch {
-    // The server did not return JSON.
-  }
-  return 'Only JPEG and PNG up to 10 MB are accepted.'
 }
 
 function App() {
@@ -144,46 +132,38 @@ function App() {
       return
     }
     const signal = operations.start()
-    setRouteView(null)
-    setSelectedHoldIds(null)
-    setMarkers(EMPTY_MARKERS)
-    setMarkMode('select')
+    const timeout = AbortSignal.timeout(30000)
+    const requestSignal = AbortSignal.any([signal, timeout])
+    resetResult()
     setBusy(true)
     setError(null)
-    setNotice(null)
     try {
       const body = new FormData()
       body.append('file', file)
       const response = await fetch(`${apiBaseUrl()}/api/holds/detect`, {
         method: 'POST',
         body,
-        signal,
+        signal: requestSignal,
       })
-      if (
-        response.status === 400 ||
-        response.status === 413 ||
-        response.status === 415 ||
-        response.status === 422
-      ) {
-        const message = await readError(response)
-        signal.throwIfAborted()
+      if (!response.ok) {
+        const message = await detectionError(response)
+        requestSignal.throwIfAborted()
         setError(message)
         return
       }
-      if (!response.ok) {
-        await showSample(
-          'Sample holds. The detection service is not available yet, so this is the demo wall rather than your photo.',
-          signal,
-        )
+      let payload: unknown
+      try {
+        payload = await response.json()
+      } catch (failure) {
+        requestSignal.throwIfAborted()
+        if (!(failure instanceof SyntaxError)) throw failure
+        setError(DETECTION_INVALID_RESPONSE)
         return
       }
-      const detected = parseHolds(await response.json())
-      signal.throwIfAborted()
+      const detected = parseHolds(payload)
+      requestSignal.throwIfAborted()
       if (!detected) {
-        await showSample(
-          'Sample holds. The server response was not a hold list, so this is the demo wall rather than your photo.',
-          signal,
-        )
+        setError(DETECTION_INVALID_RESPONSE)
         return
       }
       setHolds(detected)
@@ -194,20 +174,11 @@ function App() {
           : null,
       )
     } catch {
-      // An outdated request ends in an abort; ignore it instead of showing sample data or an error.
+      // Replacing the photo or starting over cancels the request without an error.
       if (signal.aborted) {
         return
       }
-      try {
-        await showSample(
-          'Sample holds. The server could not be reached, so this is the demo wall rather than your photo.',
-          signal,
-        )
-      } catch {
-        if (!signal.aborted) {
-          setError('The sample holds could not be loaded.')
-        }
-      }
+      setError(timeout.aborted ? DETECTION_TIMEOUT : DETECTION_CONNECTION_ERROR)
     } finally {
       if (!signal.aborted) {
         setBusy(false)
@@ -291,7 +262,7 @@ function App() {
         </label>
         <p className="hint">JPEG or PNG, up to 10 MB. You can replace the photo before detecting holds.</p>
 
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
 
         <div className="actions">
           <button type="button" onClick={onAnalyze} disabled={busy || !file}>

@@ -4,8 +4,9 @@ The web client is the React and TypeScript frontend climbers use in a phone brow
 
 Status: upload, preview, hold outlines, hold selection, start/finish markers,
 suggested hand sequences, step navigation, and alternatives are implemented.
-If detection is unavailable, the page shows the checked-in sample wall and says
-so. An empty `holds` array asks the climber to retake the photo. Route generation
+If detection is unavailable, the page keeps the uploaded photo and shows a
+retryable error. **Use sample wall** explicitly loads the demo. An empty `holds`
+array asks the climber to retake the photo. Route generation
 and alternatives require the application server, including when using sample holds.
 
 Developed with Node.js v22.23.4 and npm 10.9.9.
