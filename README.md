@@ -99,6 +99,12 @@ The script checks ports 8765, 8000 and 5173, creates missing Python environments
 
 The script uses Bash and Python 3.12 on macOS/Linux; Windows users should use WSL or start services manually with platform-appropriate commands. PostgreSQL is not needed for hold detection.
 
+If a package download interrupts worker setup, run `bash start.sh` again after
+the connection recovers. The worker launcher retries incomplete dependency
+installs. A 503 from **Detect holds** means the detector is unavailable: your
+uploaded photo stays selected, and you can retry or explicitly choose **Use
+sample wall**. Detection errors never replace your photo with demo data.
+
 ## Manual startup
 
 For debugging, start each service in a separate terminal. First configure the root `.env` as described above, then run the Roboflow worker from the repository root:
@@ -263,7 +269,7 @@ From `web-client/`, run `npm ci`, `npm test`, and `npm run build` to check the c
 | Start and finish holds | Marks one or two start holds and one finish hold among the selected holds and labels them on the photo. | Select holds, then use **Mark start** and **Mark finish**. See [Start and finish holds](#start-and-finish-holds). |
 | Suggested hand sequence | Searches for a complete sequence in the image-space reach model or reports no solution. | Mark start/finish and press **Generate route** with the server running. |
 | Movement steps and alternatives | Numbers the photo, highlights the current target, names the hand/hold, and provides a generic positioning tip. | Use **Next step**, **Previous step**, **All steps**, or **Try another move**. |
-| Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Some detection failures also display this labeled sample wall. |
+| Sample wall | Loads a checked-in demo image and predefined hold boxes so selection can be tried with the client alone. | Press **Use sample wall**. A notice identifies the sample data. Detection errors keep your uploaded photo and never switch to the sample automatically. |
 | Outdated-request cancellation | Prevents an old detection or sample response from overwriting the current photo, result, messages, or loading state. | Replace the photo while detection is pending. **Start over** clears the photo and results and cancels pending work. |
 | Server health check | Reports whether the API responds with `{"status":"ok"}`. | With the server running, use `curl http://localhost:8000/health`. |
 | PostgreSQL connection check | Runs a standalone database connectivity check and prints the result. | Follow the [database setup](application-server/README.md#database), set `DATABASE_URL`, and run `python check_db.py` from `application-server/`. |
