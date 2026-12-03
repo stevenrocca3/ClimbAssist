@@ -26,8 +26,13 @@ flowchart LR
   Horizontal hand crossing is excluded: the left hand's x cannot exceed the right's.
 - Distances use bounding-box centers in normalized image coordinates. Both
   the moving hand's travel and the new gap between hands must be at most
-  `max_reach` (default `0.35`). Width and height are normalized independently;
+  `max_reach` (default `0.45`). Width and height are normalized independently;
   this is not a distance in meters, and image aspect ratio affects the model.
+- A move cannot pass over another selected hold near the middle of its path,
+  unless the supporting hand is already on that hold. The rule checks holds
+  projected 10–90% along the path, within a quarter of the move length or 0.12
+  normalized units of the path, whichever is smaller. Holds off that path can
+  remain unused.
 - All starts, finish, and moves must use the submitted selected holds. The
   finish must differ from the starts. Success means either hand reaches it;
   matching both hands on the finish is not required.

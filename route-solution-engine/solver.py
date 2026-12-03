@@ -14,6 +14,7 @@ State = tuple[str, str]
 SearchNode = tuple[State, bool]  # Whether the first alternative move has been made.
 SEARCH_SECONDS = 2.0
 MAX_MOVES = 200
+DEFAULT_MAX_REACH = 0.45
 MODEL = "two-hand image-space reach model"
 
 
@@ -29,7 +30,7 @@ class Problem:
     holds: tuple[Hold, ...]
     start_ids: tuple[str, ...]
     finish_id: str
-    max_reach: float = 0.35
+    max_reach: float = DEFAULT_MAX_REACH
 
 
 @dataclass(frozen=True)
@@ -69,16 +70,47 @@ def neighbors(problem: Problem) -> dict[str, set[str]]:
     }
 
 
+def intermediate_holds(
+    problem: Problem, nearby: dict[str, set[str]],
+) -> dict[tuple[str, str], list[str]]:
+    """Find selected holds in the middle of each reachable move's corridor."""
+    blockers: dict[tuple[str, str], list[str]] = {}
+    for source in problem.holds:
+        for target in problem.holds:
+            if target.id not in nearby[source.id]:
+                continue
+            dx, dy = target.x - source.x, target.y - source.y
+            length = hypot(dx, dy)
+            if length < 1e-9:
+                continue
+            width = min(0.12, length / 4)
+            between = []
+            for candidate in problem.holds:
+                px, py = candidate.x - source.x, candidate.y - source.y
+                progress = (px * dx + py * dy) / (length * length)
+                if 0.1 <= progress <= 0.9 and abs(px * dy - py * dx) <= width * length:
+                    between.append(candidate.id)
+                    # A move can account for at most one blocker via its supporting hand.
+                    if len(between) == 2:
+                        break
+            if between:
+                blockers[source.id, target.id] = between
+    return blockers
+
+
 def advance(state: State, limb: Limb, target: str) -> State:
     return (target, state[1]) if limb == "left_hand" else (state[0], target)
 
 
 def legal_move(
     state: State, limb: Limb, target: str,
-    nearby: dict[str, set[str]], x: dict[str, float],
+    nearby: dict[str, set[str]], blockers: dict[tuple[str, str], list[str]],
+    x: dict[str, float],
 ) -> bool:
     moving, supporting = state if limb == "left_hand" else state[::-1]
     if target == moving or target not in nearby[moving] or target not in nearby[supporting]:
+        return False
+    if any(hold != supporting for hold in blockers.get((moving, target), ())):
         return False
     left, right = advance(state, limb, target)
     return x[left] <= x[right] + 1e-9
@@ -100,6 +132,7 @@ def describe_move(state: State, limb: Limb, target: str) -> Move:
 def replay(problem: Problem, moves: list[tuple[Limb, str]], *, complete: bool = True) -> State:
     """Validate a proposed sequence before using it as an alternative's prefix."""
     nearby = neighbors(problem)
+    blockers = intermediate_holds(problem, nearby)
     x = {hold.id: hold.x for hold in problem.holds}
     state = initial_state(problem)
     if state[1] not in nearby[state[0]]:
@@ -107,7 +140,7 @@ def replay(problem: Problem, moves: list[tuple[Limb, str]], *, complete: bool = 
     for limb, target in moves:
         if problem.finish_id in state:
             raise ValueError("The sequence must stop when a hand reaches the finish.")
-        if not legal_move(state, limb, target, nearby, x):
+        if not legal_move(state, limb, target, nearby, blockers, x):
             raise ValueError("The sequence contains an invalid hand placement.")
         state = advance(state, limb, target)
     if complete and problem.finish_id not in state:
@@ -132,6 +165,7 @@ def solve(
     started = perf_counter()
     initial = initial_state(problem)
     nearby = neighbors(problem)
+    blockers = intermediate_holds(problem, nearby)
     x = {hold.id: hold.x for hold in problem.holds}
     ordered = sorted(problem.holds, key=lambda hold: (hold.y, hold.x, hold.id))
     prefix = prefix or []
@@ -180,7 +214,7 @@ def solve(
             for hold in ordered:
                 if not branched and (limb, hold.id) == excluded_first:
                     continue
-                if not legal_move(state, limb, hold.id, nearby, x):
+                if not legal_move(state, limb, hold.id, nearby, blockers, x):
                     continue
                 following = (advance(state, limb, hold.id), True)
                 if following not in parents:

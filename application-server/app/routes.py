@@ -11,7 +11,7 @@ solver_root = str(Path(__file__).resolve().parents[2] / "route-solution-engine")
 if solver_root not in sys.path:
     sys.path.insert(0, solver_root)
 
-from solver import Hold, Problem, Result, replay, solve
+from solver import DEFAULT_MAX_REACH, Hold, Problem, Result, replay, solve
 
 router = APIRouter(prefix="/api/routes", tags=["routes"])
 HoldId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -41,7 +41,7 @@ class RouteRequest(InputModel):
     holds: Annotated[list[SelectedHold], Field(min_length=2, max_length=80)]
     start_ids: Annotated[list[HoldId], Field(min_length=1, max_length=2)]
     finish_id: HoldId
-    max_reach: Annotated[float, Field(ge=0.05, le=1.5)] = 0.35
+    max_reach: Annotated[float, Field(ge=0.05, le=1.5)] = DEFAULT_MAX_REACH
 
     @model_validator(mode="after")
     def valid_markers(self):
