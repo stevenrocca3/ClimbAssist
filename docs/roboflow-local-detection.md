@@ -9,32 +9,26 @@ as reference code but is never an automatic fallback.
 
 ## Run locally
 
-Install or reuse a Python 3.12 environment for Roboflow Inference 1.9.1.
-Run from repository root (terminal A):
+Use the [root README](../README.md#how-to-run) to configure `.env` and start
+all three services with `bash start.sh`. The worker loads the key from the
+root `.env`. A key already exported in the shell takes precedence. The worker
+processes uploaded photos locally.
+
+To start the services in separate terminals instead, create `.env` and set
+`ROBOFLOW_API_KEY` as described in the root README. From the repository root
+in terminal A, run:
 
     bash scripts/start_roboflow_worker.sh
 
-To reuse the verified standalone environment and cached model, first set:
-
-    export ROBOFLOW_WORKER_PYTHON="$HOME/Downloads/ClimbAssist_Roboflow_Local_Test/.venv/bin/python"
-    export INFERENCE_HOME="$HOME/Downloads/ClimbAssist_Roboflow_Local_Test/.model-cache"
-
-Before starting the worker, create your private configuration once:
-
-    cp -n .env.example .env
-    chmod 600 .env
-    git check-ignore .env
-
-Edit the root `.env` and set `ROBOFLOW_API_KEY` to your own key. The worker
-loads this file automatically, regardless of the working directory. An
-already-exported environment variable takes precedence. Never commit the
-actual key or expose it through a VITE_ variable. No photo is sent to Roboflow Cloud.
-Model startup may take time; keep the worker running.
+Wait for `curl http://127.0.0.1:8765/health` to return the model name before
+starting the server. The launcher creates a dedicated Python 3.12 environment
+for Roboflow Inference 1.9.1. To reuse one, set `ROBOFLOW_WORKER_PYTHON` to the
+absolute path to its Python executable. Set `INFERENCE_HOME` to reuse a model cache.
 
 Terminal B:
 
     cd application-server
-    python3 -m venv .venv
+    python3.12 -m venv .venv
     source .venv/bin/activate
     pip install -r requirements.txt
     uvicorn app.main:app --reload --port 8000
@@ -52,14 +46,10 @@ CLIMBASSIST_ROBOFLOW_INCLUDE_VOLUMES (default 1),
 CLIMBASSIST_ROBOFLOW_TIMEOUT (default 20),
 CLIMBASSIST_ROBOFLOW_OFFLINE=1 after weights are cached.
 
-## Review before merge
+## Evaluation
 
-Run backend unittest discovery and frontend build/lint and test full upload,
-hold selection, retake and volumes in the browser on a developer Mac.
-Four manually labeled images (88 holds and 21 volumes) are available in the
-previously supplied evaluation ZIP; the clear-hold image was excluded.
-Run matched IoU>=0.50 ground-truth evaluation separately before claiming
-precision/recall. Do not treat prediction counts as detection accuracy.
+See the [evaluation](roboflow-evaluation.md) for the labeled-photo method and
+the [prediction comparisons](pr-assets/roboflow-eval/) for the four images.
 
 The Roboflow worker must run in a separate virtual environment because the
 backend and model have incompatible Pillow/NumPy dependency versions.

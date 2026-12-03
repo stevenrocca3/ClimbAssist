@@ -19,20 +19,21 @@ placements for a selected route. The photo is processed locally.
 
 # How to Run
 
-You need Git, Bash, `python3.12` with `venv`, Node.js 22.12 or newer with npm,
-curl, and a Roboflow API key.
-On Windows, run these steps in WSL.
+You need Git, Bash, Python 3.12 (`python3.12` with `venv`), Node.js 22.12 or
+newer with npm, curl, and a Roboflow API key. Run these steps on macOS or
+Linux. On Windows, use WSL and install the prerequisites inside WSL.
 
 1. Clone the repo and create your local configuration.
 
    ```bash
    git clone https://github.com/stevenrocca3/ClimbAssist.git
    cd ClimbAssist
-   cp -n .env.example .env
+   cp .env.example .env
    chmod 600 .env
    ```
 
-2. Open `.env` and enter your key after `ROBOFLOW_API_KEY=`. Git ignores this file.
+2. Open `.env` and enter your Roboflow API key after `ROBOFLOW_API_KEY=`.
+   The worker uses it to load the model. Git ignores `.env`.
 3. Start the worker, API, and web client.
 
    ```bash
@@ -42,10 +43,10 @@ On Windows, run these steps in WSL.
 4. Open <http://127.0.0.1:5173/> when the terminal says ClimbAssist is ready.
    Press **Ctrl+C** in that terminal to stop all three services.
 
-Allow several minutes and an internet connection for the first launch while
-packages and model files download. If a download is interrupted, run
-`bash start.sh` again once the connection is back. The app uses ports 5173,
-8000, and 8765. PostgreSQL is optional and only used for the standalone
+Allow several minutes, several GB of free disk space, and an internet connection
+for the first launch while packages and model files download. If a download is
+interrupted, run `bash start.sh` again once the connection is back. The app
+uses ports 5173, 8000, and 8765. PostgreSQL is optional and only used for the standalone
 [database check](application-server/README.md#database).
 
 # Try a Route
@@ -61,6 +62,10 @@ packages and model files download. If a download is interrupted, run
 The [demo guide](docs/presentation-demo.md) has a tested wall photo and a
 sample-wall backup. **Use sample wall** loads predefined holds. The API
 still needs to be running to generate a route.
+
+For a quick check after startup, run `curl http://127.0.0.1:8000/health` and
+look for `{"status":"ok"}`. Then try the [sample wall walkthrough](docs/presentation-demo.md#backup)
+to see a suggested route in the browser.
 
 # Tech Stack
 
@@ -176,6 +181,7 @@ We plan to build ClimbAssist as a web app with a React and TypeScript frontend, 
 - [`image-analysis/`](image-analysis/) — hold detection adapter and fixtures
 - [`route-solution-engine/`](route-solution-engine/) — solver and route fixtures
 - [`account-management/`](account-management/) — planned accounts and profiles
+- [`scripts/`](scripts/) — local detector startup and evaluation tools
 - [`docs/`](docs/) — demo, evaluation, and architecture
 - [`user-stories.md`](user-stories.md) — requirements and acceptance criteria
 
